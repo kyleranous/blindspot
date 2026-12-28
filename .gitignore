@@ -1,0 +1,6 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Third-party / local addons (see README.md for approved addon setup)
+/addons/
