@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), wit
 _Tracked via [GitHub Milestone `0.1.3a`](https://github.com/kyleranous/blindspot/milestones)._
 
 ### Added
+- **Engineering Style Guide & Workflow Handbook ([#22](https://github.com/kyleranous/blindspot/issues/22)):** Added [STYLE_GUIDE.md](STYLE_GUIDE.md) defining standards for GDScript 2.0 (Godot 4.8, Jolt/Forward+ guardrails, UI theme tokens), Python tooling/MCP servers, Rust (`autonomy_core`, GDExtension & companion flight-safety rules), Git branching & commit conventions, GitHub Issue/Milestone approval workflows, and the release publishing checklist.
 - **Data-Driven JSON Hardware Registry ([#4](https://github.com/kyleranous/blindspot/issues/4)):**
   - Added versioned (`schema_version: 1`) JSON catalog configs under `data/` (`4` frames, `11` modules, `4` brushless motors, `5` propellers, `4` drone profiles) + schema docs in [data/README.md](data/README.md).
   - Added [motor_config.gd](scripts/core/motor_config.gd) (`MotorConfig` with thrust curve sampling), [propeller_config.gd](scripts/core/propeller_config.gd) (`PropellerConfig`), JSON serialization on [airframe_config.gd](scripts/core/airframe_config.gd) & [drone_module_config.gd](scripts/core/drone_module_config.gd), and [hardware_registry.gd](scripts/core/hardware_registry.gd) (`HardwareRegistry`) with schema validation, `user://custom/` overlay CRUD, and automatic `1.5 s` Workbench hot-reload.
