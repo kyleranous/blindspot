@@ -1,0 +1,694 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/gcs_hud.gd" id="1_hud"]
+[ext_resource type="Theme" path="res://resources/ui/blindspot_theme.tres" id="2_theme"]
+[ext_resource type="Script" path="res://scripts/ui/slam_map_view.gd" id="3_slam"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_estop_normal"]
+content_margin_left = 10.0
+content_margin_top = 5.0
+content_margin_right = 10.0
+content_margin_bottom = 5.0
+bg_color = Color(0.45, 0.10, 0.12, 0.92)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.95, 0.30, 0.28, 0.90)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_estop_hover"]
+content_margin_left = 10.0
+content_margin_top = 5.0
+content_margin_right = 10.0
+content_margin_bottom = 5.0
+bg_color = Color(0.68, 0.14, 0.16, 0.98)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1.0, 0.45, 0.42, 1.0)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_toast"]
+content_margin_left = 12.0
+content_margin_top = 4.0
+content_margin_right = 12.0
+content_margin_bottom = 4.0
+bg_color = Color(0.05, 0.08, 0.13, 0.84)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.22, 0.68, 0.88, 0.65)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[node name="GcsHud" type="CanvasLayer"]
+script = ExtResource("1_hud")
+
+[node name="HudRoot" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("2_theme")
+
+[node name="TopLeftPill" type="PanelContainer" parent="HudRoot"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 10.0
+offset_right = 12.0
+offset_bottom = 44.0
+
+[node name="TopLeftHBox" type="HBoxContainer" parent="HudRoot/TopLeftPill"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="BrandLabel" type="Label" parent="HudRoot/TopLeftPill/TopLeftHBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.32, 0.88, 0.98, 1)
+theme_override_font_sizes/font_size = 12
+text = "BLINDSPOT"
+
+[node name="ModeBadge" type="Label" parent="HudRoot/TopLeftPill/TopLeftHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.84, 0.35, 1)
+theme_override_font_sizes/font_size = 12
+text = "[DISARMED | T2]"
+
+[node name="TelemetryLabel" type="Label" parent="HudRoot/TopLeftPill/TopLeftHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.90, 0.96, 1)
+theme_override_font_sizes/font_size = 11
+text = "F1 · Gemini2 · Batt 100% · ToF 0.00m · VIO 99%"
+
+[node name="AlertBadge" type="Label" parent="HudRoot/TopLeftPill/TopLeftHBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1.0, 0.48, 0.32, 1)
+theme_override_font_sizes/font_size = 11
+text = "ALERT"
+
+[node name="TopRightCluster" type="PanelContainer" parent="HudRoot"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -12.0
+offset_top = 10.0
+offset_right = -12.0
+offset_bottom = 44.0
+grow_horizontal = 0
+
+[node name="TopRightHBox" type="HBoxContainer" parent="HudRoot/TopRightCluster"]
+layout_mode = 2
+theme_override_constants/separation = 5
+alignment = 2
+
+[node name="EnvMenuBtn" type="Button" parent="HudRoot/TopRightCluster/TopRightHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "World: House ▾"
+
+[node name="CamCycleBtn" type="Button" parent="HudRoot/TopRightCluster/TopRightHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Cam: Chase"
+
+[node name="BayToggleBtn" type="Button" parent="HudRoot/TopRightCluster/TopRightHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "Bay"
+
+[node name="LogToggleBtn" type="Button" parent="HudRoot/TopRightCluster/TopRightHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "Log"
+
+[node name="MenuReturnBtn" type="Button" parent="HudRoot/TopRightCluster/TopRightHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Menu"
+
+[node name="HelpToggleBtn" type="Button" parent="HudRoot/TopRightCluster/TopRightHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "?"
+
+[node name="UpdateBanner" type="PanelContainer" parent="HudRoot"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -190.0
+offset_top = 52.0
+offset_right = 190.0
+offset_bottom = 82.0
+grow_horizontal = 2
+
+[node name="UpdateBannerHBox" type="HBoxContainer" parent="HudRoot/UpdateBanner"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="UpdateBannerLabel" type="Label" parent="HudRoot/UpdateBanner/UpdateBannerHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.45, 0.94, 0.72, 1)
+text = "Blindspot update available"
+
+[node name="BayDrawer" type="PanelContainer" parent="HudRoot"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = 52.0
+offset_right = 348.0
+offset_bottom = -64.0
+grow_vertical = 2
+
+[node name="BayVBox" type="VBoxContainer" parent="HudRoot/BayDrawer"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="BayHeader" type="HBoxContainer" parent="HudRoot/BayDrawer/BayVBox"]
+layout_mode = 2
+
+[node name="BayTitle" type="Label" parent="HudRoot/BayDrawer/BayVBox/BayHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.36, 0.85, 0.98, 1)
+theme_override_font_sizes/font_size = 12
+text = "MODULAR BAY & TRADE STUDY"
+
+[node name="BayCloseBtn" type="Button" parent="HudRoot/BayDrawer/BayVBox/BayHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "×"
+
+[node name="BayScroll" type="ScrollContainer" parent="HudRoot/BayDrawer/BayVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="BayScrollVBox" type="VBoxContainer" parent="HudRoot/BayDrawer/BayVBox/BayScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="AirframeLbl" type="Label" parent="HudRoot/BayDrawer/BayVBox/BayScroll/BayScrollVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.74, 0.86, 1)
+theme_override_font_sizes/font_size = 10
+text = "AIRFRAME PROFILE"
+
+[node name="AirframeSelect" type="OptionButton" parent="HudRoot/BayDrawer/BayVBox/BayScroll/BayScrollVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="PayloadRow" type="HBoxContainer" parent="HudRoot/BayDrawer/BayVBox/BayScroll/BayScrollVBox"]
+layout_mode = 2
+
+[node name="PayloadLbl" type="Label" parent="HudRoot/BayDrawer/BayVBox/BayScroll/BayScrollVBox/PayloadRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.62, 0.74, 0.86, 1)
+theme_override_font_sizes/font_size = 10
+text = "EXTRA PAYLOAD"
+
+[node name="PayloadValueLbl" type="Label" parent="HudRoot/BayDrawer/BayVBox/BayScroll/BayScrollVBox/PayloadRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0 g"
+
+[node name="PayloadSlider" type="HSlider" parent="HudRoot/BayDrawer/BayVBox/BayScroll/BayScrollVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 900.0
+step = 25.0
+
+[node name="TradeStudyLabel" type="RichTextLabel" parent="HudRoot/BayDrawer/BayVBox/BayScroll/BayScrollVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 108)
+layout_mode = 2
+bbcode_enabled = true
+fit_content = true
+
+[node name="BaySep1" type="HSeparator" parent="HudRoot/BayDrawer/BayVBox/BayScroll/BayScrollVBox"]
+layout_mode = 2
+
+[node name="ModulesLbl" type="Label" parent="HudRoot/BayDrawer/BayVBox/BayScroll/BayScrollVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.36, 0.85, 0.98, 1)
+theme_override_font_sizes/font_size = 10
+text = "ID EEPROM PLUG-AND-PLAY MODULES"
+
+[node name="ModuleCheckList" type="VBoxContainer" parent="HudRoot/BayDrawer/BayVBox/BayScroll/BayScrollVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="BaySep2" type="HSeparator" parent="HudRoot/BayDrawer/BayVBox/BayScroll/BayScrollVBox"]
+layout_mode = 2
+
+[node name="GpsToggleBtn" type="CheckButton" parent="HudRoot/BayDrawer/BayVBox/BayScroll/BayScrollVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "GPS-Denied Mode (Basement)"
+
+[node name="SitlToggleBtn" type="CheckButton" parent="HudRoot/BayDrawer/BayVBox/BayScroll/BayScrollVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "External SITL Bridge (UDP)"
+
+[node name="ExportSvgBtn" type="Button" parent="HudRoot/BayDrawer/BayVBox/BayScroll/BayScrollVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Export Cardboard SVG Flat Pattern"
+
+[node name="ExportStatusLbl" type="Label" parent="HudRoot/BayDrawer/BayVBox/BayScroll/BayScrollVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.45, 0.88, 0.65, 1)
+theme_override_font_sizes/font_size = 10
+autowrap_mode = 3
+
+[node name="LogDrawer" type="PanelContainer" parent="HudRoot"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = -236.0
+offset_right = 420.0
+offset_bottom = -64.0
+grow_vertical = 0
+
+[node name="LogVBox" type="VBoxContainer" parent="HudRoot/LogDrawer"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="LogHeader" type="HBoxContainer" parent="HudRoot/LogDrawer/LogVBox"]
+layout_mode = 2
+
+[node name="LogTitle" type="Label" parent="HudRoot/LogDrawer/LogVBox/LogHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.36, 0.85, 0.98, 1)
+theme_override_font_sizes/font_size = 11
+text = "COMMAND ARBITER & EEPROM AUDIT LOG"
+
+[node name="LogCloseBtn" type="Button" parent="HudRoot/LogDrawer/LogVBox/LogHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "×"
+
+[node name="AuditLabel" type="RichTextLabel" parent="HudRoot/LogDrawer/LogVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+bbcode_enabled = true
+scroll_following = true
+theme_override_font_sizes/normal_font_size = 10
+
+[node name="ToastPill" type="PanelContainer" parent="HudRoot"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = -84.0
+offset_right = 12.0
+offset_bottom = -56.0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_toast")
+
+[node name="ToastLabel" type="Label" parent="HudRoot/ToastPill"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.76, 0.92, 0.98, 1)
+theme_override_font_sizes/font_size = 10
+horizontal_alignment = 0
+text = "Ready"
+
+[node name="BottomCommandDock" type="PanelContainer" parent="HudRoot"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = -50.0
+offset_right = 12.0
+offset_bottom = -12.0
+grow_vertical = 0
+
+[node name="CommandHBox" type="HBoxContainer" parent="HudRoot/BottomCommandDock"]
+layout_mode = 2
+theme_override_constants/separation = 5
+alignment = 1
+
+[node name="TakeoffBtn" type="Button" parent="HudRoot/BottomCommandDock/CommandHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Takeoff"
+
+[node name="AutoReconBtn" type="Button" parent="HudRoot/BottomCommandDock/CommandHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Auto Recon"
+
+[node name="FloorToggleBtn" type="Button" parent="HudRoot/BottomCommandDock/CommandHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Go F2/F1"
+
+[node name="RthBtn" type="Button" parent="HudRoot/BottomCommandDock/CommandHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "RTH"
+
+[node name="LandBtn" type="Button" parent="HudRoot/BottomCommandDock/CommandHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Land"
+
+[node name="EstopBtn" type="Button" parent="HudRoot/BottomCommandDock/CommandHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1.0, 0.88, 0.88, 1)
+theme_override_styles/hover = SubResource("StyleBoxFlat_estop_hover")
+theme_override_styles/normal = SubResource("StyleBoxFlat_estop_normal")
+text = "E-STOP"
+
+[node name="ResetDockBtn" type="Button" parent="HudRoot/BottomCommandDock/CommandHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Reset"
+
+[node name="SensorDock" type="PanelContainer" parent="HudRoot"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -384.0
+offset_top = -244.0
+offset_right = -12.0
+offset_bottom = -12.0
+grow_horizontal = 0
+grow_vertical = 0
+
+[node name="SensorDockVBox" type="VBoxContainer" parent="HudRoot/SensorDock"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="SensorDockHeader" type="HBoxContainer" parent="HudRoot/SensorDock/SensorDockVBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="SlamTitle" type="Label" parent="HudRoot/SensorDock/SensorDockVBox/SensorDockHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.36, 0.88, 0.98, 1)
+theme_override_font_sizes/font_size = 11
+text = "2D SLAM"
+
+[node name="SlamFloorBtn" type="Button" parent="HudRoot/SensorDock/SensorDockVBox/SensorDockHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "F1"
+
+[node name="ClearSlamBtn" type="Button" parent="HudRoot/SensorDock/SensorDockVBox/SensorDockHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Clear"
+
+[node name="ExpandSlamBtn" type="Button" parent="HudRoot/SensorDock/SensorDockVBox/SensorDockHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "Expand"
+
+[node name="TogglePipBtn" type="Button" parent="HudRoot/SensorDock/SensorDockVBox/SensorDockHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_pressed = true
+text = "Cam"
+
+[node name="CollapseDockBtn" type="Button" parent="HudRoot/SensorDock/SensorDockVBox/SensorDockHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "−"
+
+[node name="SensorDockBody" type="HBoxContainer" parent="HudRoot/SensorDock/SensorDockVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="SlamView" type="Control" parent="HudRoot/SensorDock/SensorDockVBox/SensorDockBody"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(194, 194)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("3_slam")
+
+[node name="CamPipColumn" type="VBoxContainer" parent="HudRoot/SensorDock/SensorDockVBox/SensorDockBody"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="RgbLabel" type="Label" parent="HudRoot/SensorDock/SensorDockVBox/SensorDockBody/CamPipColumn"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.78, 0.88, 1)
+theme_override_font_sizes/font_size = 10
+text = "Nose RGB"
+
+[node name="RgbRect" type="TextureRect" parent="HudRoot/SensorDock/SensorDockVBox/SensorDockBody/CamPipColumn"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 80)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 0
+
+[node name="DepthFeedLabel" type="Label" parent="HudRoot/SensorDock/SensorDockVBox/SensorDockBody/CamPipColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.78, 0.88, 1)
+theme_override_font_sizes/font_size = 10
+text = "Gemini 2 Depth"
+
+[node name="DepthRect" type="TextureRect" parent="HudRoot/SensorDock/SensorDockVBox/SensorDockBody/CamPipColumn"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 80)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 0
+
+[node name="PerfPanel" type="PanelContainer" parent="HudRoot"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -12.0
+offset_top = 52.0
+offset_right = -12.0
+offset_bottom = 98.0
+grow_horizontal = 0
+
+[node name="PerfLabel" type="Label" parent="HudRoot/PerfPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.58, 0.92, 1.0, 1)
+theme_override_font_sizes/font_size = 10
+text = "Perf Profiler (P)"
+
+[node name="EnvPopover" type="PanelContainer" parent="HudRoot"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -268.0
+offset_top = 52.0
+offset_right = -12.0
+offset_bottom = 292.0
+grow_horizontal = 0
+
+[node name="EnvPopoverVBox" type="VBoxContainer" parent="HudRoot/EnvPopover"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="EnvSectionLbl" type="Label" parent="HudRoot/EnvPopover/EnvPopoverVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.36, 0.85, 0.98, 1)
+theme_override_font_sizes/font_size = 11
+text = "SIMULATION ENVIRONMENT"
+
+[node name="EnvHouseBtn" type="Button" parent="HudRoot/EnvPopover/EnvPopoverVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_pressed = true
+text = "House (M1 · 2 Floors + Windows)"
+
+[node name="EnvNeighborhoodBtn" type="Button" parent="HudRoot/EnvPopover/EnvPopoverVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "Neighborhood (2 Streets · 3 Enterable)"
+
+[node name="EnvMountainBtn" type="Button" parent="HudRoot/EnvPopover/EnvPopoverVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "Wooded Mountains (5 km × 5 km)"
+
+[node name="EnvSep" type="HSeparator" parent="HudRoot/EnvPopover/EnvPopoverVBox"]
+layout_mode = 2
+
+[node name="SceneToolsLbl" type="Label" parent="HudRoot/EnvPopover/EnvPopoverVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.74, 0.86, 1)
+theme_override_font_sizes/font_size = 10
+text = "LIGHTING, WINDOWS & VISUALS"
+
+[node name="BlindsBtn" type="Button" parent="HudRoot/EnvPopover/EnvPopoverVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Blinds: Open (B)"
+
+[node name="EnvToggleRow1" type="HBoxContainer" parent="HudRoot/EnvPopover/EnvPopoverVBox"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="DarkBtn" type="Button" parent="HudRoot/EnvPopover/EnvPopoverVBox/EnvToggleRow1"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+text = "Dark Mode"
+
+[node name="IrBtn" type="Button" parent="HudRoot/EnvPopover/EnvPopoverVBox/EnvToggleRow1"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+button_pressed = true
+text = "IR Flood"
+
+[node name="EnvToggleRow2" type="HBoxContainer" parent="HudRoot/EnvPopover/EnvPopoverVBox"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="RaysBtn" type="Button" parent="HudRoot/EnvPopover/EnvPopoverVBox/EnvToggleRow2"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+button_pressed = true
+text = "Rays: Gemini2"
+
+[node name="PerfToggleBtn" type="Button" parent="HudRoot/EnvPopover/EnvPopoverVBox/EnvToggleRow2"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+text = "Profiler (P)"
+
+[node name="HelpModal" type="PanelContainer" parent="HudRoot"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -245.0
+offset_top = -175.0
+offset_right = 245.0
+offset_bottom = 175.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="HelpVBox" type="VBoxContainer" parent="HudRoot/HelpModal"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HelpHeader" type="HBoxContainer" parent="HudRoot/HelpModal/HelpVBox"]
+layout_mode = 2
+
+[node name="HelpTitle" type="Label" parent="HudRoot/HelpModal/HelpVBox/HelpHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.36, 0.88, 0.98, 1)
+theme_override_font_sizes/font_size = 13
+text = "BLINDSPOT — CONTROLS & SHORTCUTS"
+
+[node name="HelpCloseBtn" type="Button" parent="HudRoot/HelpModal/HelpVBox/HelpHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "×"
+
+[node name="HelpSep" type="HSeparator" parent="HudRoot/HelpModal/HelpVBox"]
+layout_mode = 2
+
+[node name="HelpBody" type="RichTextLabel" parent="HudRoot/HelpModal/HelpVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+bbcode_enabled = true
+text = "[b][color=#38bdf8]Manual Flight (Tier 2 Override)[/color][/b]
+  [b]W / A / S / D[/b]  —  Horizontal thrust (Forward / Strafe)
+  [b]Q / E[/b]  —  Yaw Left / Right    |    [b]R / F[/b]  —  Climb / Descend
+  [b]Space[/b]  —  [color=#f87171]Tier-0 Hardware E-STOP (Instant Cutoff)[/color]
+
+[b][color=#38bdf8]Navigation & Camera[/color][/b]
+  [b]Click 2D SLAM Map[/b]  —  Click-to-Move on viewed floor
+  [b]Shift + Left-Click 3D[/b]  —  Click-to-Move in 3D scene
+  [b]Right-Drag / Scroll[/b]  —  Orbit camera & zoom
+  [b]C[/b]  —  Cycle camera (Chase / Top-Down / FPV / Orbit)
+
+[b][color=#38bdf8]GCS Panels & Scene Tools[/color][/b]
+  [b]Tab[/b]  —  Toggle Modular Bay & Trade-Study Drawer
+  [b]M[/b]  —  Expand / Compact 2D SLAM Tactical Map
+  [b]B[/b]  —  Cycle Window Blinds (Open / Tilted / Closed)
+  [b]P[/b]  —  Toggle Frame-Budget Performance Profiler
+  [b]Esc[/b]  —  Return to Main Menu / Drone Shop
+  [b]H[/b]  —  Toggle this Controls Cheat-Sheet"

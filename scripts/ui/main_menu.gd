@@ -1,0 +1,262 @@
+class_name MainMenu
+extends CanvasLayer
+## Blindspot Startup Main Menu & Drone Shop Launcher.
+## Displays live 3D orbiting drone preview in the center while letting the user pick
+## an environment, select a ready-to-fly drone profile, or customize sensors/airframe in the Drone Shop.
+
+signal launch_mission_requested(env_idx: int)
+signal environment_preview_requested(env_idx: int)
+signal profile_selected(profile: Dictionary)
+signal drone_shop_toggled(is_open: bool)
+signal help_requested
+signal quit_requested
+
+var _drone: QuadcopterController
+var _airframe_presets: Array[AirframeConfig] = []
+var _profiles: Array[Dictionary] = []
+var _profile_buttons: Array[Button] = []
+var _shop_module_checks: Dictionary = {}
+var _selected_env_idx: int = 0
+var _selected_profile_idx: int = 0
+var _shop_open: bool = false
+
+@onready var _left_env_card: PanelContainer = %LeftEnvCard
+@onready var _right_profile_card: PanelContainer = %RightProfileCard
+@onready var _drone_shop_panel: PanelContainer = %DroneShopPanel
+
+@onready var _env_house_btn: Button = %EnvCardHouse
+@onready var _env_neighborhood_btn: Button = %EnvCardNeighborhood
+@onready var _env_mountain_btn: Button = %EnvCardMountain
+@onready var _env_details_lbl: RichTextLabel = %EnvDetailsLbl
+
+@onready var _profile_list: VBoxContainer = %ProfileList
+@onready var _profile_spec_lbl: RichTextLabel = %ProfileSpecLbl
+
+@onready var _shop_back_btn: Button = %ShopBackBtn
+@onready var _shop_airframe_select: OptionButton = %ShopAirframeSelect
+@onready var _shop_payload_slider: HSlider = %ShopPayloadSlider
+@onready var _shop_payload_val: Label = %ShopPayloadVal
+@onready var _shop_trade_lbl: RichTextLabel = %ShopTradeLbl
+@onready var _shop_module_list: VBoxContainer = %ShopModuleList
+
+@onready var _drone_shop_btn: Button = %DroneShopBtn
+@onready var _launch_btn: Button = %LaunchMissionBtn
+@onready var _help_btn: Button = %MenuHelpBtn
+@onready var _quit_btn: Button = %QuitBtn
+
+
+func _ready() -> void:
+	_airframe_presets = SimulatorCatalog.create_airframe_presets()
+	_profiles = SimulatorCatalog.create_drone_profiles()
+
+	for af in _airframe_presets:
+		_shop_airframe_select.add_item(af.display_name)
+
+	_populate_profile_buttons()
+	_connect_signals()
+	_update_env_cards(0)
+
+
+func _connect_signals() -> void:
+	_env_house_btn.pressed.connect(func() -> void: _select_env(0))
+	_env_neighborhood_btn.pressed.connect(func() -> void: _select_env(1))
+	_env_mountain_btn.pressed.connect(func() -> void: _select_env(2))
+
+	_drone_shop_btn.toggled.connect(_set_shop_open)
+	_shop_back_btn.pressed.connect(func() -> void:
+		_drone_shop_btn.button_pressed = false
+	)
+	_launch_btn.pressed.connect(func() -> void:
+		launch_mission_requested.emit(_selected_env_idx)
+	)
+	_help_btn.pressed.connect(func() -> void: help_requested.emit())
+	_quit_btn.pressed.connect(func() -> void: quit_requested.emit())
+
+	_shop_airframe_select.item_selected.connect(func(idx: int) -> void:
+		if _drone != null and idx >= 0 and idx < _airframe_presets.size():
+			_drone.set_airframe(_airframe_presets[idx])
+	)
+	_shop_payload_slider.value_changed.connect(func(val: float) -> void:
+		_shop_payload_val.text = "%.0f g" % val
+		if _drone != null:
+			_drone.set_extra_payload_g(val)
+	)
+
+
+func bind_drone(drone: QuadcopterController) -> void:
+	_drone = drone
+	if not _drone.configuration_changed.is_connected(_on_drone_config_changed):
+		_drone.configuration_changed.connect(_on_drone_config_changed)
+	_populate_shop_modules()
+	_sync_shop_controls_from_drone()
+	_on_drone_config_changed(_drone.last_trade_study, _drone.get_active_modules())
+
+
+func sync_selected_environment(env_idx: int) -> void:
+	_selected_env_idx = clampi(env_idx, 0, 2)
+	_update_env_cards(_selected_env_idx)
+
+
+func open_menu(open_shop_directly: bool = false) -> void:
+	visible = true
+	_sync_shop_controls_from_drone()
+	_drone_shop_btn.button_pressed = open_shop_directly
+
+
+func close_menu() -> void:
+	if _shop_open:
+		_drone_shop_btn.button_pressed = false
+	visible = false
+
+
+func is_shop_open() -> bool:
+	return visible and _shop_open
+
+
+func _populate_profile_buttons() -> void:
+	for c in _profile_list.get_children():
+		c.queue_free()
+	_profile_buttons.clear()
+
+	for i in range(_profiles.size()):
+		var p: Dictionary = _profiles[i]
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(0, 50)
+		btn.toggle_mode = true
+		btn.button_pressed = (i == _selected_profile_idx)
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.clip_text = true
+		btn.text = "%s\n%s" % [str(p["name"]), str(p["subtitle"])]
+		var idx: int = i
+		btn.pressed.connect(func() -> void:
+			_select_profile(idx)
+		)
+		_profile_list.add_child(btn)
+		_profile_buttons.append(btn)
+
+
+func _populate_shop_modules() -> void:
+	if _drone == null:
+		return
+	for c in _shop_module_list.get_children():
+		c.queue_free()
+	_shop_module_checks.clear()
+
+	for mod in _drone.module_catalog:
+		var cb := CheckBox.new()
+		cb.text = "%s (%.0fg | %.1fW)" % [mod.display_name, mod.mass_g, mod.power_draw_w]
+		cb.clip_text = true
+		cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cb.button_pressed = bool(_drone.enabled_module_ids.get(mod.id, false))
+		var mod_id: String = mod.id
+		cb.toggled.connect(func(on: bool) -> void:
+			if _drone != null:
+				_drone.set_module_enabled(mod_id, on)
+		)
+		_shop_module_list.add_child(cb)
+		_shop_module_checks[mod.id] = cb
+
+
+func _sync_shop_controls_from_drone() -> void:
+	if _drone == null:
+		return
+	for i in range(_airframe_presets.size()):
+		if _airframe_presets[i].id == _drone.airframe.id:
+			_shop_airframe_select.select(i)
+			break
+	_shop_payload_slider.set_value_no_signal(_drone.extra_payload_g)
+	_shop_payload_val.text = "%.0f g" % _drone.extra_payload_g
+	for mod_id in _shop_module_checks.keys():
+		var cb: CheckBox = _shop_module_checks[mod_id]
+		cb.set_pressed_no_signal(bool(_drone.enabled_module_ids.get(mod_id, false)))
+
+
+func _select_env(env_idx: int) -> void:
+	_selected_env_idx = env_idx
+	_update_env_cards(env_idx)
+	environment_preview_requested.emit(env_idx)
+
+
+func _update_env_cards(env_idx: int) -> void:
+	_env_house_btn.set_pressed_no_signal(env_idx == 0)
+	_env_neighborhood_btn.set_pressed_no_signal(env_idx == 1)
+	_env_mountain_btn.set_pressed_no_signal(env_idx == 2)
+
+	match env_idx:
+		0:
+			_env_details_lbl.text = (
+				"[b][color=#38bdf8]Milestone 1 — Indoor GPS-Denied Recon[/color][/b]\n"
+				+ "Launch from the basement inductive charging dock at (0,0,0), map multi-room obstacles & clear glass windows (with interactive Venetian blinds), climb the 14-step stairwell to Floor 2, and return home."
+			)
+		1:
+			_env_details_lbl.text = (
+				"[b][color=#38bdf8]Two-Street Suburban Neighborhood[/color][/b]\n"
+				+ "Indoor-to-outdoor hybrid testing across Maple Ave & Oak Ln with 3 enterable homes (1F/2F, basement & slab-on-grade), 11 varied neighbor houses, street trees, lamps, and parked cars."
+			)
+		2:
+			_env_details_lbl.text = (
+				"[b][color=#38bdf8]Wooded Mountains — 5 km × 5 km Basin[/color][/b]\n"
+				+ "High-speed outdoor endurance & obstacle-avoidance range course featuring ~12,600 conifers, an alpine lake, trailhead cabin, 500 m valley relay beacon, and 1.0 km Fire Lookout Tower."
+			)
+
+
+func _select_profile(idx: int) -> void:
+	if idx < 0 or idx >= _profiles.size():
+		return
+	_selected_profile_idx = idx
+	for i in range(_profile_buttons.size()):
+		_profile_buttons[i].set_pressed_no_signal(i == idx)
+	profile_selected.emit(_profiles[idx])
+	_sync_shop_controls_from_drone()
+
+
+func _set_shop_open(open: bool) -> void:
+	_shop_open = open
+	_left_env_card.visible = not open
+	_right_profile_card.visible = not open
+	_drone_shop_panel.visible = open
+	_drone_shop_btn.text = "← Back to Menu" if open else "Drone Shop"
+	_launch_btn.text = "FLY THIS BUILD  →" if open else "LAUNCH MISSION  →"
+	if open:
+		_sync_shop_controls_from_drone()
+	drone_shop_toggled.emit(open)
+
+
+func _on_drone_config_changed(trade_study: Dictionary, active_mods: Array[DroneModuleConfig]) -> void:
+	var cur: Dictionary = trade_study.get("current", {})
+	if cur.is_empty():
+		return
+
+	var tw_col: String = "#4ade80" if cur["tw_pass"] else "#f87171"
+	var rng_col: String = "#4ade80" if cur["one_way_1km_pass"] else "#f87171"
+	var str_col: String = "#4ade80" if cur["structural_pass"] else "#f87171"
+	var overall_col: String = "#4ade80" if cur["all_pass"] else "#f87171"
+
+	var summary_bbcode: String = (
+		"[color=#94a3b8]Mass:[/color] [b]%.0f g[/b] (Mods: %.0fg)  |  [color=#94a3b8]Span:[/color] %.0f mm\n" % [
+			cur["total_mass_g"], cur["modules_mass_g"], cur["diagonal_span_mm"]
+		]
+		+ "[color=%s]T/W Ratio: [b]%.2f : 1[/b] (req >=2.0)[/color]\n" % [tw_col, cur["tw_ratio"]]
+		+ "[color=%s]Range (25%% rsv): [b]%.0f m[/b] (Hover %.1f min)[/color]\n" % [
+			rng_col, cur["total_path_range_m"], cur["hover_time_min"]
+		]
+		+ "[color=%s]Arm Deflection: [b]%.2f mm[/b] | SF: [b]%.2f[/b][/color]\n" % [
+			str_col, cur["tip_deflection_mm"], cur["safety_factor"]
+		]
+		+ "[color=%s]25g Sweep Max Payload: [b]%.0f g[/b][/color]\n" % [
+			overall_col, float(trade_study.get("max_payload_g", 0.0))
+		]
+		+ "[color=#fbbf24]Bottleneck: %s[/color]" % str(trade_study.get("bottleneck", "NONE"))
+	)
+	_shop_trade_lbl.text = summary_bbcode
+
+	var sensor_names: PackedStringArray = PackedStringArray()
+	for m in active_mods:
+		sensor_names.append(m.display_name.split("(")[0].strip_edges())
+	var sensor_str: String = ", ".join(sensor_names) if not sensor_names.is_empty() else "None"
+	_profile_spec_lbl.text = (
+		summary_bbcode
+		+ "\n\n[color=#38bdf8][b]Active Loadout (%d modules):[/b][/color]\n[color=#cbd5e1]%s[/color]"
+		% [active_mods.size(), sensor_str]
+	)
+	_sync_shop_controls_from_drone()

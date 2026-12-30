@@ -4,3 +4,7 @@
 
 # Third-party / local addons (see README.md for approved addon setup)
 /addons/
+
+# Compiled release builds & local SVG exports
+/builds/
+/exports/

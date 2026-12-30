@@ -1,0 +1,362 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1_menu"]
+[ext_resource type="Theme" path="res://resources/ui/blindspot_theme.tres" id="2_theme"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_launch_normal"]
+content_margin_left = 18.0
+content_margin_top = 10.0
+content_margin_right = 18.0
+content_margin_bottom = 10.0
+bg_color = Color(0.08, 0.44, 0.56, 0.96)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.35, 0.92, 0.98, 0.95)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+shadow_color = Color(0.0, 0.0, 0.0, 0.42)
+shadow_size = 8
+shadow_offset = Vector2(0, 3)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_launch_hover"]
+content_margin_left = 18.0
+content_margin_top = 10.0
+content_margin_right = 18.0
+content_margin_bottom = 10.0
+bg_color = Color(0.12, 0.58, 0.72, 1.0)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.55, 0.98, 1.0, 1.0)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+shadow_color = Color(0.0, 0.0, 0.0, 0.45)
+shadow_size = 10
+shadow_offset = Vector2(0, 3)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_shop_callout"]
+content_margin_left = 10.0
+content_margin_top = 8.0
+content_margin_right = 10.0
+content_margin_bottom = 8.0
+bg_color = Color(0.08, 0.14, 0.22, 0.85)
+border_width_left = 2
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.95, 0.68, 0.24, 0.80)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[node name="MainMenu" type="CanvasLayer"]
+layer = 10
+script = ExtResource("1_menu")
+
+[node name="MenuRoot" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("2_theme")
+
+[node name="TopHeader" type="PanelContainer" parent="MenuRoot"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 16.0
+offset_top = 14.0
+offset_right = -16.0
+offset_bottom = 62.0
+grow_horizontal = 2
+
+[node name="HeaderHBox" type="HBoxContainer" parent="MenuRoot/TopHeader"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleVBox" type="VBoxContainer" parent="MenuRoot/TopHeader/HeaderHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="BrandTitle" type="Label" parent="MenuRoot/TopHeader/HeaderHBox/TitleVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.35, 0.90, 1.0, 1)
+theme_override_font_sizes/font_size = 18
+text = "BLINDSPOT"
+
+[node name="BrandSub" type="Label" parent="MenuRoot/TopHeader/HeaderHBox/TitleVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.74, 0.86, 1)
+theme_override_font_sizes/font_size = 10
+text = "Autonomous Quadcopter Digital Twin · Mission & Hardware Sandbox"
+
+[node name="VersionBadge" type="Label" parent="MenuRoot/TopHeader/HeaderHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.56, 0.68, 0.80, 1)
+theme_override_font_sizes/font_size = 10
+text = "v0.1.0a"
+
+[node name="MenuHelpBtn" type="Button" parent="MenuRoot/TopHeader/HeaderHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Controls (H)"
+
+[node name="QuitBtn" type="Button" parent="MenuRoot/TopHeader/HeaderHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Quit"
+
+[node name="LeftEnvCard" type="PanelContainer" parent="MenuRoot"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = 74.0
+offset_right = 336.0
+offset_bottom = -86.0
+grow_vertical = 2
+
+[node name="LeftVBox" type="VBoxContainer" parent="MenuRoot/LeftEnvCard"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="EnvHeaderLbl" type="Label" parent="MenuRoot/LeftEnvCard/LeftVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.36, 0.88, 0.98, 1)
+theme_override_font_sizes/font_size = 12
+text = "1. SELECT ENVIRONMENT"
+
+[node name="EnvCardHouse" type="Button" parent="MenuRoot/LeftEnvCard/LeftVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 68)
+layout_mode = 2
+toggle_mode = true
+button_pressed = true
+alignment = 0
+text = "House (M1 · Indoor Recon)
+2-floor basement + living · 8 glass windows · stairwell"
+
+[node name="EnvCardNeighborhood" type="Button" parent="MenuRoot/LeftEnvCard/LeftVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 68)
+layout_mode = 2
+toggle_mode = true
+alignment = 0
+text = "Neighborhood (2 Streets)
+Maple Ave & Oak Ln · 3 enterable homes · cars & trees"
+
+[node name="EnvCardMountain" type="Button" parent="MenuRoot/LeftEnvCard/LeftVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 68)
+layout_mode = 2
+toggle_mode = true
+alignment = 0
+text = "Wooded Mountains (5 km × 5 km)
+Alpine valley · 12,600 trees · 500m beacon · 1km lookout"
+
+[node name="EnvSep" type="HSeparator" parent="MenuRoot/LeftEnvCard/LeftVBox"]
+layout_mode = 2
+
+[node name="EnvDetailsLbl" type="RichTextLabel" parent="MenuRoot/LeftEnvCard/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+bbcode_enabled = true
+theme_override_font_sizes/normal_font_size = 11
+text = "[color=#94a3b8]Select a mission area on the left. Live 3D drone turntable updates in real time.[/color]"
+
+[node name="RightProfileCard" type="PanelContainer" parent="MenuRoot"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 11
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -356.0
+offset_top = 74.0
+offset_right = -16.0
+offset_bottom = -86.0
+grow_horizontal = 0
+grow_vertical = 2
+
+[node name="RightVBox" type="VBoxContainer" parent="MenuRoot/RightProfileCard"]
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="ProfileHeaderLbl" type="Label" parent="MenuRoot/RightProfileCard/RightVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.36, 0.88, 0.98, 1)
+theme_override_font_sizes/font_size = 12
+text = "2. SELECT DRONE PROFILE"
+
+[node name="ProfileList" type="VBoxContainer" parent="MenuRoot/RightProfileCard/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="ProfileSep" type="HSeparator" parent="MenuRoot/RightProfileCard/RightVBox"]
+layout_mode = 2
+
+[node name="ProfileSpecLbl" type="RichTextLabel" parent="MenuRoot/RightProfileCard/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+bbcode_enabled = true
+theme_override_font_sizes/normal_font_size = 11
+
+[node name="DroneShopPanel" type="PanelContainer" parent="MenuRoot"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 11
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -396.0
+offset_top = 74.0
+offset_right = -16.0
+offset_bottom = -86.0
+grow_horizontal = 0
+grow_vertical = 2
+
+[node name="ShopVBox" type="VBoxContainer" parent="MenuRoot/DroneShopPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ShopHeader" type="HBoxContainer" parent="MenuRoot/DroneShopPanel/ShopVBox"]
+layout_mode = 2
+
+[node name="ShopTitle" type="Label" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.35, 0.92, 0.88, 1)
+theme_override_font_sizes/font_size = 13
+text = "DRONE SHOP — CUSTOMIZE BUILD"
+
+[node name="ShopBackBtn" type="Button" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "← Menu"
+
+[node name="ShopScroll" type="ScrollContainer" parent="MenuRoot/DroneShopPanel/ShopVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="ShopScrollVBox" type="VBoxContainer" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="ShopAirframeLbl" type="Label" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.74, 0.86, 1)
+theme_override_font_sizes/font_size = 10
+text = "AIRFRAME CHASSIS"
+
+[node name="ShopAirframeSelect" type="OptionButton" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ShopPayloadRow" type="HBoxContainer" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox"]
+layout_mode = 2
+
+[node name="ShopPayloadLbl" type="Label" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox/ShopPayloadRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.62, 0.74, 0.86, 1)
+theme_override_font_sizes/font_size = 10
+text = "EXTRA PAYLOAD"
+
+[node name="ShopPayloadVal" type="Label" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox/ShopPayloadRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0 g"
+
+[node name="ShopPayloadSlider" type="HSlider" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 900.0
+step = 25.0
+
+[node name="ShopTradeLbl" type="RichTextLabel" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 102)
+layout_mode = 2
+bbcode_enabled = true
+fit_content = true
+
+[node name="ShopSep1" type="HSeparator" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox"]
+layout_mode = 2
+
+[node name="ShopModsLbl" type="Label" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.36, 0.88, 0.98, 1)
+theme_override_font_sizes/font_size = 10
+text = "PLUG-AND-PLAY SENSORS & MODULES (ID EEPROM)"
+
+[node name="ShopModuleList" type="VBoxContainer" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="ShopRoadmapBox" type="PanelContainer" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_shop_callout")
+
+[node name="ShopRoadmapLbl" type="RichTextLabel" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox/ShopRoadmapBox"]
+layout_mode = 2
+bbcode_enabled = true
+fit_content = true
+theme_override_font_sizes/normal_font_size = 10
+text = "[color=#fbbf24][b]Coming Soon — Full Field-Repair Drone Shop[/b][/color]
+Per-arm asymmetric motor & prop builder (M1–M4), CG/yaw-torque solver, and exportable PX4/ArduPilot base profiles."
+
+[node name="BottomActionBar" type="PanelContainer" parent="MenuRoot"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -225.0
+offset_top = -72.0
+offset_right = 225.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="ActionHBox" type="HBoxContainer" parent="MenuRoot/BottomActionBar"]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="DroneShopBtn" type="Button" parent="MenuRoot/BottomActionBar/ActionHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 38)
+layout_mode = 2
+toggle_mode = true
+text = "Drone Shop"
+
+[node name="LaunchMissionBtn" type="Button" parent="MenuRoot/BottomActionBar/ActionHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(210, 38)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 1.0, 1.0, 1)
+theme_override_font_sizes/font_size = 13
+theme_override_styles/hover = SubResource("StyleBoxFlat_launch_hover")
+theme_override_styles/normal = SubResource("StyleBoxFlat_launch_normal")
+text = "LAUNCH MISSION  →"
