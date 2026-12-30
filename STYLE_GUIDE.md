@@ -174,14 +174,25 @@ rust/
 ### Branching Model
 | Branch | Purpose | Rules |
 | :--- | :--- | :--- |
-| **`main`** | Production / tagged releases | Always matches the latest published release tag (e.g., `0.1.2a`). Updated **only** via fast-forward or release merge from `dev` after owner approval. Never commit WIP directly. |
-| **`dev`** | Active milestone integration | Always tracks the next release (`AppVersion.CURRENT`, e.g. `0.1.3a`). Must remain green (`godot_validate_script` clean, `health_score: 100`). |
-| **`feat/<issue>-<slug>`** / **`fix/<issue>-<slug>`** | Optional short-lived branches | Branch off `dev` for multi-commit or experimental work; rebase/merge cleanly back into `dev` when ready for review. |
+| **`main`** | Production / tagged releases | Always matches the latest published release tag (e.g., `0.1.2a`, `0.2.0a`, `0.2.1a`). Updated **only** via release merge from `dev` or a validated `hotfix/*` branch after owner approval. Never commit WIP directly. |
+| **`dev`** | Active milestone integration | Always tracks the next planned release (`AppVersion.CURRENT`). Must remain green (`godot_validate_script` clean, `health_score: 100`). Merges `main` back in whenever a hotfix/patch is released on `main`. |
+| **`hotfix/<ver>-<slug>`** | Patches for released versions | **Always branched directly off `main`** (never off `dev`). Reserved for true bugfixes/patches to an already-released version. Once validated, tested, merged into `main`, and released, **`dev` merges the updated `main`** to stay in sync. |
+| **`feat/<issue>-<slug>`** / **`fix/<issue>-<slug>`** | Optional short-lived dev branches | Branch off `dev` for multi-commit or experimental milestone work; merge cleanly back into `dev` when ready for review. |
 
 ### Versioning Scheme
-- Format: `MAJOR.MINOR.PATCH<stage>` where `<stage>` is `a` (alpha), `b` (beta), `rcN` (release candidate), or omitted (stable).
+- Format: `MAJOR.MINOR.PATCH<stage>` — **all releases remain alpha (`a`) until further notice.**
 - Single source of truth: `AppVersion.CURRENT` in `scripts/core/app_version.gd`.
-- Immediately after tagging a release on `main`, bump `AppVersion.CURRENT` on `dev` to the next milestone version and open a new `## [x.y.za] — In Development (dev)` entry in `CHANGELOG.md`.
+- **Planned `0.1.x` Alpha Series:** Completing the currently planned `0.1.3a` and `0.1.4a` milestones on `dev`.
+- **Post-`0.1.x` SemVer Policy (`0.2.0a` onward):**
+  - **Minor increments (`0.2.0a`, `0.3.0a`, `0.4.0a`, ...):** All planned `dev` milestone releases increment the **minor** version and reset patch to `0`.
+  - **Patch / Hotfix increments (`0.2.1a`, `0.2.2a`, ...):** Reserved strictly for true bugfixes/patches branched off `main` against an already-released version.
+- Immediately after tagging a minor release on `main`, bump `AppVersion.CURRENT` on `dev` to the next minor alpha version and open a new `## [x.y.0a] — In Development (dev)` entry in `CHANGELOG.md`.
+
+### Hotfix / Patch Workflow (Released Versions)
+1. Create `hotfix/<x.y.za>-<slug>` directly off `main` (`git checkout -b hotfix/0.2.1a-stair-fix main`).
+2. Bump `AppVersion.CURRENT` to the patch version (`0.2.1a`), implement the fix, validate, and test.
+3. Merge the hotfix branch into `main`, create annotated tag `0.2.1a`, push `main` + tag, and publish the patch release.
+4. Immediately merge released `main` back into `dev` (`git checkout dev && git merge main && git push origin dev`), keeping `dev`'s `AppVersion.CURRENT` on the upcoming minor version. *(Formal release testing standards will be added to this guide in a later update.)*
 
 ### Commit Message Format
 Use clear, imperative, single-line subjects prefixed with the milestone or type and referencing the GitHub issue:
@@ -206,23 +217,25 @@ docs(0.1.3a): add engineering STYLE_GUIDE.md (#22)
 
 ### Labels
 - **Workflow Status:**
-  - `in-progress` — Actively being worked on in `dev` (or a feature branch).
-  - `ready-for-review` — Implemented, verified, and pushed to `dev`; awaiting `@kyleranous` review/testing.
+  - `in-progress` — Actively being worked on in `dev` (or a `feat/`/`hotfix/` branch).
+  - `ready-for-review` — Implemented, verified, and pushed; awaiting `@kyleranous` review/testing.
+  - `changes-requested` — `@kyleranous` left adjustment notes in the issue comments; signals the agent to revise and re-submit.
   - `blocked` *(optional)* — Waiting on external hardware, dependency, or owner decision.
 - **Category / Domain:** `bug`, `enhancement`, `documentation`, `tester-feedback`, `workbench`, `worlds`, `autonomy`, `sim-to-real`, `gcs`, `performance`, `hardware`, `housekeeping`.
 
 ### Standard Issue Lifecycle
 1. **Triage & Scoping:** Every planned work item is assigned to a **Milestone** (e.g., `0.1.3a — Data-Driven Workbench & Templates`) with clear acceptance criteria and domain labels.
 2. **Start Work:**
-   - Add the `in-progress` label to the issue and post a brief kickoff comment noting the branch (`dev` or feature branch).
+   - Add the `in-progress` label to the issue and post a brief kickoff comment noting the branch (`dev`, `feat/*`, or `hotfix/*`).
 3. **Clarifications / Design Questions:**
    - If a requirement is ambiguous or needs a product decision, **post the question directly as a comment on the issue tagging `@kyleranous`** rather than making silent assumptions.
 4. **Handoff for Review:**
    - Commit and push verified changes to `dev` (all scripts validated, `health_score: 100`, live test/screenshot confirmed, `CHANGELOG.md` updated).
    - Swap label `in-progress` → `ready-for-review`.
    - Post a review comment tagging `@kyleranous` with the commit SHA, summary of changes, and verification steps.
-5. **Owner Approval & Closure:**
-   - `@kyleranous` tests/reviews on `dev` and either closes the issue (approved!) or posts feedback and moves it back to `in-progress` for follow-up.
+5. **Owner Review, Adjustments & Closure:**
+   - **Approved:** `@kyleranous` closes the issue.
+   - **Needs Adjustments:** `@kyleranous` posts feedback in the comments and swaps `ready-for-review` → **`changes-requested`** (or notifies the agent in chat). The agent moves it back to `in-progress`, applies the revisions, pushes, and returns it to `ready-for-review` tagging `@kyleranous`.
 
 ---
 
@@ -237,12 +250,11 @@ No release is pushed to `main` or published on GitHub Releases without explicit 
 3. **Clean Release Builds:**
    - Export both `Linux Public Release` (`builds/linux/blindspot.x86_64`) and `Windows Public Release` (`builds/windows/blindspot.exe`) via `scripts/build_release.sh` (which strips dev MCP plugins/autoloads and sets app name to `Blindspot`).
    - Confirm `data/**/*.json` is packed and `res://manufacturer/` is excluded.
-4. **Binary Smoke Test:**
+4. **Binary Smoke Test & Release Verification:**
    - Run `./builds/linux/blindspot.x86_64 --headless --quit-after 25` and confirm exit code `0` with zero script/autoload errors.
+   - *(Formal release testing standards will be expanded here in a future milestone.)*
 5. **Merge, Tag & Publish (after `@kyleranous` approval):**
-   - Fast-forward merge `dev` → `main`.
-   - Create annotated tag `git tag -a x.y.za -m "Blindspot x.y.za"` and push `main`, `dev`, and tag.
-   - Publish GitHub Release (`--prerelease` for alpha/beta) with `blindspot.x86_64`, `blindspot.exe`, and release notes copied from `CHANGELOG.md`.
-   - Close the GitHub Milestone.
+   - For a **planned milestone release:** merge `dev` → `main`, tag `x.y.0a`, push `main`, `dev`, and tag, publish GitHub Release (`--prerelease` while alpha) with `blindspot.x86_64` & `blindspot.exe`, and close the Milestone.
+   - For a **hotfix / patch release:** merge `hotfix/*` → `main`, tag `x.y.za`, push `main` + tag, publish GitHub Release, and immediately **merge updated `main` back into `dev`**.
 6. **Open Next Cycle on `dev`:**
-   - Switch back to `dev`, bump `AppVersion.CURRENT` to the next version, add a new `In Development (dev)` header to `CHANGELOG.md`, and push `dev`.
+   - Switch back to `dev`, bump `AppVersion.CURRENT` to the next minor alpha version (`0.2.0a`, `0.3.0a`, ... after `0.1.x` completes), add a new `In Development (dev)` header to `CHANGELOG.md`, and push `dev`.
