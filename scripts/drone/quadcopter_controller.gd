@@ -391,7 +391,17 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 			_has_horiz_contact = true
 
 
+func _is_ui_text_focused() -> bool:
+	var vp: Viewport = get_viewport()
+	if vp == null:
+		return false
+	var focus_owner: Control = vp.gui_get_focus_owner()
+	return focus_owner is LineEdit or focus_owner is TextEdit
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
+	if _is_ui_text_focused():
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_SPACE:
 			## Tier 0 Hardware Kill Switch (ELRS)
@@ -412,7 +422,7 @@ func _physics_process(delta: float) -> void:
 	var target_yaw: float = float(nav_cmd["target_yaw"])
 
 	## Manual pilot override in HOVER_MANUAL mode (WASD + Q/E + R/F)
-	if navigator.current_mode == AutonomyNavigator.FlightMode.HOVER_MANUAL:
+	if navigator.current_mode == AutonomyNavigator.FlightMode.HOVER_MANUAL and not _is_ui_text_focused():
 		var manual_in: Vector2 = Vector2.ZERO
 		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
 			manual_in.y -= 1.0

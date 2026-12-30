@@ -18,12 +18,14 @@ enum SimEnvironment {
 
 const GCS_HUD_SCENE: PackedScene = preload("res://scenes/ui/gcs_hud.tscn")
 const MAIN_MENU_SCENE: PackedScene = preload("res://scenes/ui/main_menu.tscn")
+const FEEDBACK_MODAL_SCENE: PackedScene = preload("res://scenes/ui/feedback_modal.tscn")
 
 var current_env: SimEnvironment = SimEnvironment.HOUSE_M1
 var world_node: Node3D
 var drone: QuadcopterController
 var hud: GcsHud
 var main_menu: MainMenu
+var feedback_modal: FeedbackModal
 var update_checker: UpdateChecker
 var main_camera: Camera3D
 
@@ -76,6 +78,14 @@ func _ready() -> void:
 	main_menu.feedback_requested.connect(_on_feedback_requested)
 	main_menu.help_requested.connect(func() -> void: hud.toggle_help_overlay())
 	main_menu.quit_requested.connect(func() -> void: get_tree().quit())
+
+	feedback_modal = FEEDBACK_MODAL_SCENE.instantiate() as FeedbackModal
+	feedback_modal.name = "FeedbackModal"
+	add_child(feedback_modal)
+	feedback_modal.submitted.connect(func(issue_num: int, _issue_url: String) -> void:
+		if drone != null and drone.navigator != null:
+			drone.navigator.log_discovery_event("Feedback submitted -> GitHub Issue #%d" % issue_num)
+	)
 
 	update_checker = UpdateChecker.new()
 	update_checker.name = "UpdateChecker"
@@ -206,9 +216,8 @@ func _on_feedback_requested() -> void:
 		env_label = "Neighborhood"
 	elif current_env == SimEnvironment.MOUNTAIN_5KM:
 		env_label = "Wooded Mountains (5km)"
-	var saved_path: String = FeedbackReporter.open_github_feedback(drone, env_label)
-	if drone != null and drone.navigator != null:
-		drone.navigator.log_discovery_event("Feedback bundle saved -> %s" % saved_path)
+	if feedback_modal != null:
+		feedback_modal.open_modal(drone, env_label)
 
 
 func _open_main_menu() -> void:
@@ -292,6 +301,11 @@ func _on_dark_mode_toggled(dark: bool) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if feedback_modal != null and feedback_modal.is_open():
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+			feedback_modal.close_modal()
+		return
+
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_H:
 			hud.toggle_help_overlay()

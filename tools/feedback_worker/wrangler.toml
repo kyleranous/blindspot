@@ -1,0 +1,9 @@
+name = "blindspot-feedback"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+GITHUB_OWNER = "kyleranous"
+GITHUB_REPO = "blindspot"
+# Optional lightweight app header check (matches FeedbackReporter.CLIENT_HEADER_VALUE)
+CLIENT_TOKEN = "blindspot-alpha-v1"

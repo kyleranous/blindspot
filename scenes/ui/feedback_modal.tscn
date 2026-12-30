@@ -1,0 +1,246 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/feedback_modal.gd" id="1_script"]
+[ext_resource type="Theme" path="res://resources/ui/blindspot_theme.tres" id="2_theme"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_submit_normal"]
+content_margin_left = 16.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 8.0
+bg_color = Color(0.08, 0.44, 0.56, 0.96)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.35, 0.92, 0.98, 0.95)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_submit_hover"]
+content_margin_left = 16.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 8.0
+bg_color = Color(0.12, 0.58, 0.72, 1.0)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.55, 0.98, 1.0, 1.0)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_submit_disabled"]
+content_margin_left = 16.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 8.0
+bg_color = Color(0.12, 0.20, 0.26, 0.70)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.24, 0.36, 0.44, 0.50)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[node name="FeedbackModal" type="CanvasLayer"]
+layer = 20
+visible = false
+script = ExtResource("1_script")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+color = Color(0.02, 0.04, 0.07, 0.72)
+
+[node name="CenterContainer" type="CenterContainer" parent="Backdrop"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="Backdrop/CenterContainer"]
+custom_minimum_size = Vector2(580, 0)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="Backdrop/CenterContainer/Card"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HeaderRow" type="HBoxContainer" parent="Backdrop/CenterContainer/Card/VBox"]
+layout_mode = 2
+
+[node name="TitleLbl" type="Label" parent="Backdrop/CenterContainer/Card/VBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.36, 0.88, 0.98, 1)
+theme_override_font_sizes/font_size = 14
+text = "BLINDSPOT FEEDBACK & BUG REPORT"
+
+[node name="CloseBtn" type="Button" parent="Backdrop/CenterContainer/Card/VBox/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "×"
+
+[node name="SubtitleLbl" type="Label" parent="Backdrop/CenterContainer/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.78, 0.88, 1)
+theme_override_font_sizes/font_size = 11
+text = "No GitHub account required — reports are logged automatically for the Blindspot dev team."
+autowrap_mode = 3
+
+[node name="Sep1" type="HSeparator" parent="Backdrop/CenterContainer/Card/VBox"]
+layout_mode = 2
+
+[node name="MetaRow" type="HBoxContainer" parent="Backdrop/CenterContainer/Card/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="CatCol" type="VBoxContainer" parent="Backdrop/CenterContainer/Card/VBox/MetaRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 3
+
+[node name="CatLbl" type="Label" parent="Backdrop/CenterContainer/Card/VBox/MetaRow/CatCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.74, 0.86, 1)
+theme_override_font_sizes/font_size = 10
+text = "CATEGORY"
+
+[node name="CategorySelect" type="OptionButton" parent="Backdrop/CenterContainer/Card/VBox/MetaRow/CatCol"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ReporterCol" type="VBoxContainer" parent="Backdrop/CenterContainer/Card/VBox/MetaRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.4
+theme_override_constants/separation = 3
+
+[node name="ReporterLbl" type="Label" parent="Backdrop/CenterContainer/Card/VBox/MetaRow/ReporterCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.74, 0.86, 1)
+theme_override_font_sizes/font_size = 10
+text = "YOUR NAME OR CONTACT (OPTIONAL)"
+
+[node name="ReporterEdit" type="LineEdit" parent="Backdrop/CenterContainer/Card/VBox/MetaRow/ReporterCol"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Anonymous (or name / email for follow-up)"
+max_length = 100
+
+[node name="SummaryLbl" type="Label" parent="Backdrop/CenterContainer/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.74, 0.86, 1)
+theme_override_font_sizes/font_size = 10
+text = "SUMMARY *"
+
+[node name="TitleEdit" type="LineEdit" parent="Backdrop/CenterContainer/Card/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Short title (e.g., Auto-Recon hesitates near Cottage stairs)"
+max_length = 120
+
+[node name="DetailsLbl" type="Label" parent="Backdrop/CenterContainer/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.74, 0.86, 1)
+theme_override_font_sizes/font_size = 10
+text = "DESCRIPTION *"
+
+[node name="DescriptionEdit" type="TextEdit" parent="Backdrop/CenterContainer/Card/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 108)
+layout_mode = 2
+placeholder_text = "Describe what happened, what you expected, or your feature idea..."
+wrap_mode = 1
+
+[node name="StepsLbl" type="Label" parent="Backdrop/CenterContainer/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.74, 0.86, 1)
+theme_override_font_sizes/font_size = 10
+text = "STEPS TO REPRODUCE (OPTIONAL)"
+
+[node name="StepsEdit" type="TextEdit" parent="Backdrop/CenterContainer/Card/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 62)
+layout_mode = 2
+placeholder_text = "1. Select Neighborhood   2. Click Auto Recon   3. ..."
+wrap_mode = 1
+
+[node name="DiagCheck" type="CheckBox" parent="Backdrop/CenterContainer/Card/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Attach auto-captured Blindspot diagnostics & recent audit log"
+
+[node name="DiagPreviewLbl" type="Label" parent="Backdrop/CenterContainer/Card/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.56, 0.68, 0.78, 1)
+theme_override_font_sizes/font_size = 10
+text = "v0.1.2a · Linux · Neighborhood"
+autowrap_mode = 3
+
+[node name="StatusRow" type="HBoxContainer" parent="Backdrop/CenterContainer/Card/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StatusLbl" type="Label" parent="Backdrop/CenterContainer/Card/VBox/StatusRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+autowrap_mode = 3
+
+[node name="ViewIssueBtn" type="Button" parent="Backdrop/CenterContainer/Card/VBox/StatusRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "View Issue ↗"
+
+[node name="Sep2" type="HSeparator" parent="Backdrop/CenterContainer/Card/VBox"]
+layout_mode = 2
+
+[node name="FooterRow" type="HBoxContainer" parent="Backdrop/CenterContainer/Card/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CopyBtn" type="Button" parent="Backdrop/CenterContainer/Card/VBox/FooterRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Copy Summary"
+
+[node name="Spacer" type="Control" parent="Backdrop/CenterContainer/Card/VBox/FooterRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CancelBtn" type="Button" parent="Backdrop/CenterContainer/Card/VBox/FooterRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Close"
+
+[node name="SubmitBtn" type="Button" parent="Backdrop/CenterContainer/Card/VBox/FooterRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_submit_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_submit_hover")
+theme_override_styles/disabled = SubResource("StyleBoxFlat_submit_disabled")
+text = "Submit Feedback"
+
+[node name="SubmitHttp" type="HTTPRequest" parent="."]
+unique_name_in_owner = true
+timeout = 8.0

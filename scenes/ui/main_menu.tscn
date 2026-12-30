@@ -169,7 +169,7 @@ layout_mode = 2
 toggle_mode = true
 alignment = 0
 text = "Neighborhood (2 Streets)
-Maple Ave & Oak Ln · 3 enterable homes · cars & trees"
+Maple Ave & Oak Ln · 5 enterable homes · cars & trees"
 
 [node name="EnvCardMountain" type="Button" parent="MenuRoot/LeftEnvCard/LeftVBox"]
 unique_name_in_owner = true
