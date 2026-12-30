@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), wit
 
 ---
 
-## [0.1.2a] — In Development (`dev`)
+## [0.1.2a] — 2026-12-30
 
 ### Added
 - **2.5D / Altitude-Aware SLAM & A\* Routing:**
