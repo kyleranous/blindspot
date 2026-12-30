@@ -1,0 +1,22 @@
+name: Feature Request / Feedback
+description: Suggest an improvement, new sensor module, airframe feature, or UX polish
+title: "[Feedback]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Idea or Tester Feedback
+      description: What would make Blindspot better for testing, training, or drone design?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Workbench (Sensors / Motors / Props / CAD)
+        - Autonomy / SLAM / Flight Physics
+        - Environments / Visuals
+        - UI / Controls
+        - Hardware / SITL / GCS

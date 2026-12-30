@@ -86,18 +86,28 @@ Tracking active bugs uncovered during playtesting, sim-to-real onboard autonomy 
 
 ---
 
-## 5. Drone Design Mode & Field-Repairable Asymmetric Propulsion Workbench
+## 5. The Workbench — Hardware Design, Hardpoints, Custom Sensors, Parametric CAD & Field-Repair Propulsion
 
-- [ ] **Dedicated Drone Design Mode** (accessible from the main UI / mode switcher, orbiting the drone on a clean studio workbench before launching into any environment — built specifically to support **field-repairable, mismatched hardware**):
-  - **Per-Arm (Asymmetric) Motor & Propeller Configurator:** Configure all 4 arms together *or* override individual arms (`M1`–`M4`) with mismatched motors (stator size e.g. `1404`/`2207`/`2306`/`2807`, KV rating, mass, peak current, thrust/torque curve) and mismatched propellers (diameter `3"`–`10"`, blade count `2`/`3`/`4`, pitch, ducted/open guards).
-  - **Asymmetric Physics & Control-Authority Solver:**
-    - Compute real-time **center-of-gravity (CG) shift**, **static hover throttle per motor**, **net yaw torque bias** (when one arm has a higher-drag or different-pitch prop), and **worst-case roll/pitch/yaw control margin** before motor saturation.
-    - Flag unsafe mismatches automatically (e.g., an arm hitting `>80%` throttle just to hover or insufficient yaw authority) and auto-derate max speed, tilt angle, and vertical climb rate for safe limp-home or field-repaired flight.
-    - Feed per-arm motor/prop dynamics directly into `QuadcopterController` so mismatched builds fly realistically in House, Neighborhood, and Mountain 5km.
-  - **Airframe, Battery & Payload Bay Builder:** Frame layout (True-X, Wide-X, Deadcat), arm cross-section (Folded Cardboard Box-Beam, Flat Sheet, 16 mm Carbon Tube, 3D-Printed Truss), battery pack (`3S`/`4S`/`6S`, mAh, C-rating), and ID EEPROM bay modules on visual rail slots with live CG marker and cantilever deflection readout.
-  - **Deployable Field Base Profile Export (Sim & Real Drone):**
-    - Generate loadable **Airframe/Propulsion Base Profiles** (JSON/TOML + ArduPilot/PX4 parameter overlay + custom mixer weights `CA_ROTOR*` / `MOT_*` / per-motor thrust-scaling & yaw-trim tables + conservative PID/accel derates) that can be flashed/loaded onto the drone in the field as a starting point before the 2–3 s **Liftoff Balance Check** fine-tunes live trim.
-    - Support saving/loading a library of field-repair presets (e.g., *"Nominal 5-inch"*, *"Field Swap: 1× 2-blade spare on M3"*, *"Field Swap: Mixed 1750KV/1950KV"*) and exporting SVG flat patterns + 25 g payload sweep results.
+> *Renamed from "Drone Shop" to **Workbench** to reflect its role as an engineering, CAD, sensor-prototyping, and field-repair studio.*
+
+- [x] **Rename "Drone Shop" → "Workbench"** across `MainMenu`, HUD, and docs.
+- [ ] **Data-Driven JSON Hardware Registry (`res://data/` + `user://custom/`):**
+  - Move hardcoded catalog presets out of `catalog.gd` into clean versioned JSON schemas for **Modules (`modules/`)**, **Motors (`motors/`)**, **Propellers (`props/`)**, **Frames (`frames/`)**, and **Saved Builds (`profiles/`)** so users and external tools can create/edit hardware without touching GDScript.
+- [ ] **Physical Hardpoints & Practical Resource Budgets:**
+  - Define typed mounting hardpoints on each frame (`NOSE_BAY`, `TOP_MAST`, `BELLY_BAY`, `LEFT_RAIL`, `RIGHT_RAIL`, `REAR_BAY`) with exact `(dx, dy, dz)` transforms and physical envelope/prop-clearance checks.
+  - Enforce real companion compute bus & power limits (USB ports, UARTs, SPI/I2C slots, 5V/12V rail current caps) so impossible sensor stacks are flagged and CG shift is computed from true hardpoint locations.
+- [ ] **In-App Sensor Module Designer + Blindspot Datasheet-to-Module MCP Server:**
+  - Build a Workbench **Module Designer** UI to define custom sensors (physical dimensions, mass, power, protocol, compatible hardpoints, capabilities, HFOV/VFOV/custom antenna array beam patterns, range/noise curves, glass & dark-mode behavior) saved directly to JSON.
+  - Build a local **Blindspot MCP Server** (gated inside `res://manufacturer/` so Public Releases never ship it) exposing tools (`create_module`, `create_motor`, `create_prop`, `create_frame`, `run_trade_study`) so dropping a real hardware PDF datasheet (e.g. a specific mmWave antenna array) generates an accurate live module directly in the simulator.
+- [ ] **Custom Motor & Propeller Catalog + Per-Arm (Asymmetric) Field-Repair Configurator:**
+  - Let users define custom motors (stator size, KV, mass, $R_m$, peak current, thrust curve) and propellers (diameter `3"`–`10"`, pitch, blade count `2`/`3`/`4`, chord, $C_T$/$C_Q$, ducted/open).
+  - Configure all 4 arms together *or* override individual arms (`M1`–`M4`) to test field repairs with mismatched spare motors or props.
+  - **Asymmetric Physics & Control-Authority Solver:** Compute real-time CG shift, per-motor hover throttle, net yaw torque bias, saturation margin, unsafe-mismatch warnings, and automatic flight-envelope derating—feeding per-arm dynamics directly into `QuadcopterController`.
+  - **Deployable Field Base Profile Export (Sim & Real Drone):** Export loadable JSON/TOML + PX4 `CA_ROTOR*` / ArduPilot `MOT_*` / Lua mixer + PID derate overlays for field deployment before the 2–3 s **Liftoff Balance Check**.
+- [ ] **Parametric Frame CAD, DWG/STEP Import & Structural Stress Simulation:**
+  - Parametric frame designer inside the Workbench (topology: `True-X`, `Wide-X`, `Deadcat`, `H-Frame`; arm length/angles, cross-section: folded cardboard box-beam, flat sheet, carbon tube, 3D-printed truss; wall thickness, rib spacing, material $E$/$\sigma_y$/density, hardpoint rail placement).
+  - **External CAD Import (`STEP` / `STP` & `DWG` / `DXF`):** Future milestone to import real 3D solid assemblies (`.step`/`.stp`) and 2D engineering drawings (`.dwg`/`.dxf`) directly into the Workbench for custom frames, sensor brackets, and structural testing.
+  - Live structural simulation (cantilever bending, torsional twist, crash-load stress heatmap on the 3D frame mesh, natural frequency estimate) + **2D SVG/DXF** (cardboard/laser) and **3D STL/OBJ** (3D-print) export.
 
 ---
 
@@ -140,5 +150,19 @@ Tracking active bugs uncovered during playtesting, sim-to-real onboard autonomy 
 
 ## 9. Nightly Builds, Distribution & In-App Update Checker
 
-- [ ] **Automated Nightly Public Builds (GitHub Actions):** Set up headless Godot export presets (`Public Release`, excluding `res://manufacturer/*`) for Linux, Windows, and macOS published to GitHub Releases with a `version.json` manifest.
+- [x] **Automated Nightly / Release Public Builds (GitHub Actions):** Added [.github/workflows/build-releases.yml](.github/workflows/build-releases.yml) compiling `Linux Public Release` and `Windows Public Release` (excluding `res://manufacturer/*` and `addons/*`) on tags, nightly schedule, or manual trigger.
 - [x] **In-Simulator Startup Update Check:** Implemented [app_version.gd](scripts/core/app_version.gd) (`0.1.1a`) and [update_checker.gd](scripts/core/update_checker.gd) (`HTTPRequest` against `kyleranous/blindspot` GitHub Releases with 4 s offline-safe timeout & SemVer/alpha comparator), wired into non-blocking clickable update banners on both `MainMenu` and `GcsHud`.
+- [x] **In-App Tester Feedback & Bug Reporting:** Added [feedback_reporter.gd](scripts/core/feedback_reporter.gd) wired to `Feedback` buttons on `MainMenu` and `GcsHud` (pre-fills GitHub Issue URL with version, OS/GPU, active world, loadout, perf snapshot, and recent audit log + saves offline `user://feedback_report.json`), plus `.github/ISSUE_TEMPLATE/` forms.
+
+---
+
+## 10. Release Roadmap & Critical-Path Blockers
+
+| Milestone | Scope | Key Unblocks / Dependencies |
+| :--- | :--- | :--- |
+| **`0.1.1a` (Current `dev`)** | Startup Update Checker ✅ · `SensorBus` Multi-Sensor SLAM ✅ · Rename "Drone Shop" → **Workbench** · In-App Feedback/Bug Report button · GitHub Actions Nightly Builds | Unblocks external alpha testers with frictionless updates + structured bug reports. |
+| **`0.1.2a` — Autonomy & Worlds** | 2.5D/3D Altitude-Aware A\* (fly over cars/fences/tables) · Environment-Aware Auto-Recon (House / Neighborhood / Mountain policies + dynamic stairwells) · House window/wall geometry cleanup | Unblocks real Neighborhood & Mountain 5km autonomous recon testing; removes remaining indoor world-oracle cheats. |
+| **`0.1.3a` — Data-Driven Workbench Core** | JSON Hardware Registry (`modules/`, `motors/`, `props/`, `frames/`) · Physical Hardpoints + USB/UART/Power budgets · Custom Sensor / Motor / Prop Designers · **Blindspot Datasheet MCP Server** (`res://manufacturer/`) | **Critical Blocker #1 & #2:** Unlocks real datasheet-accurate sensors (e.g., exact mmWave antenna array) without editing GDScript. |
+| **`0.1.4a` — Field-Repair & Frame CAD** | Per-arm asymmetric propulsion physics (`M1`–`M4`) + saturation/yaw solver · Deployable PX4/ArduPilot base profile export · Parametric Frame CAD + 3D structural stress heatmap + SVG/STL export *(+ future `.step`/`.dwg` CAD import)* | Enables full field-repair testing & printable/cuttable custom frames before physical fabrication. |
+| **`0.2.0a` — Sim-to-Real Hardware Bring-Up** | Full rename (`step_sister` → `blindspot`) + `STYLE_GUIDE.md` · Shared Rust `autonomy_core` (GDExtension + Pi 5 Linux) · Head-to-head **PX4 vs. ArduPilot** bench & SITL tests on **CORVON H743 + RPi 5 + Hailo-8L** · Targeted 1% low stutter pass | Transitions Blindspot from pure simulator to real flying hardware with 1:1 sim-to-real parity. |
+| **`0.3.0a` — Cross-Platform GCS & Realism** | Desktop-first → iOS & Android GCS app (Tauri v2 + unified WebSocket/WebRTC API) · PBR world textures · Long-term custom compute board + stripped Linux R&D | Ships operator control software across desktop/mobile and advances toward custom production hardware. |

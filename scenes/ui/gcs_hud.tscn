@@ -642,6 +642,11 @@ size_flags_horizontal = 3
 toggle_mode = true
 text = "Profiler (P)"
 
+[node name="HudFeedbackBtn" type="Button" parent="HudRoot/EnvPopover/EnvPopoverVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Report Bug / Feedback ↗"
+
 [node name="HelpModal" type="PanelContainer" parent="HudRoot"]
 unique_name_in_owner = true
 visible = false
@@ -700,5 +705,5 @@ text = "[b][color=#38bdf8]Manual Flight (Tier 2 Override)[/color][/b]
   [b]M[/b]  —  Expand / Compact 2D SLAM Tactical Map
   [b]B[/b]  —  Cycle Window Blinds (Open / Tilted / Closed)
   [b]P[/b]  —  Toggle Frame-Budget Performance Profiler
-  [b]Esc[/b]  —  Return to Main Menu / Drone Shop
+  [b]Esc[/b]  —  Return to Main Menu / Workbench
   [b]H[/b]  —  Toggle this Controls Cheat-Sheet"

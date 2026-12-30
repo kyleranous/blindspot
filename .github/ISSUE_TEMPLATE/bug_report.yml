@@ -1,0 +1,51 @@
+name: Bug Report
+description: Report a bug, crash, flight anomaly, or UI glitch in Blindspot
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Blindspot Version
+      placeholder: e.g. 0.1.1a
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - Windows
+        - Linux
+        - macOS
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Environment
+      options:
+        - House (M1)
+        - Neighborhood
+        - Wooded Mountains (5km)
+        - Main Menu / Workbench
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the issue and what you expected to happen instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Select profile ...
+        2. Launch into ...
+        3. Click ...
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics / Audit Log (Optional)
+      description: Paste contents from user://feedback_report.json or screenshots if available.

@@ -64,6 +64,7 @@ func _ready() -> void:
 	hud.environment_cycled.connect(_cycle_environment)
 	hud.environment_selected.connect(_on_environment_selected)
 	hud.main_menu_requested.connect(_open_main_menu)
+	hud.feedback_requested.connect(_on_feedback_requested)
 
 	main_menu = MAIN_MENU_SCENE.instantiate() as MainMenu
 	main_menu.name = "MainMenu"
@@ -72,6 +73,7 @@ func _ready() -> void:
 	main_menu.launch_mission_requested.connect(_on_launch_mission_from_menu)
 	main_menu.environment_preview_requested.connect(_on_environment_selected)
 	main_menu.profile_selected.connect(_on_menu_profile_selected)
+	main_menu.feedback_requested.connect(_on_feedback_requested)
 	main_menu.help_requested.connect(func() -> void: hud.toggle_help_overlay())
 	main_menu.quit_requested.connect(func() -> void: get_tree().quit())
 
@@ -192,6 +194,17 @@ func _on_environment_selected(env_idx: int) -> void:
 func _on_menu_profile_selected(profile: Dictionary) -> void:
 	if drone != null:
 		drone.apply_profile(profile)
+
+
+func _on_feedback_requested() -> void:
+	var env_label: String = "House (M1)"
+	if current_env == SimEnvironment.NEIGHBORHOOD:
+		env_label = "Neighborhood"
+	elif current_env == SimEnvironment.MOUNTAIN_5KM:
+		env_label = "Wooded Mountains (5km)"
+	var saved_path: String = FeedbackReporter.open_github_feedback(drone, env_label)
+	if drone != null and drone.navigator != null:
+		drone.navigator.log_discovery_event("Feedback bundle saved -> %s" % saved_path)
 
 
 func _open_main_menu() -> void:

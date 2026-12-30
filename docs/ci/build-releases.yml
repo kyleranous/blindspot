@@ -1,0 +1,93 @@
+name: Build & Publish Blindspot Releases
+
+on:
+  push:
+    tags:
+      - '0.*'
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional tag name for manual nightly/test release (e.g. nightly)'
+        required: false
+        default: 'nightly'
+  schedule:
+    # Weekly/Nightly build option on dev (06:00 UTC daily)
+    - cron: '0 6 * * *'
+
+permissions:
+  contents: write
+
+jobs:
+  export-public-builds:
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: 4.8-stable
+      GODOT_TEMPLATE_DIR: 4.8.stable
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache Godot 4.8 binary & export templates
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            /tmp/godot-bin
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
+
+      - name: Install Godot 4.8 & Export Templates
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p /tmp/godot-bin ~/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR}
+          curl -fL -o /tmp/godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q -o /tmp/godot.zip -d /tmp/godot-bin
+          chmod +x /tmp/godot-bin/Godot_v${GODOT_VERSION}_linux.x86_64
+          curl -fL -o /tmp/templates.tpz "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          unzip -q -o -j /tmp/templates.tpz "templates/*" -d ~/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR}/
+          rm -f /tmp/godot.zip /tmp/templates.tpz
+
+      - name: Determine release tag
+        id: meta
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          elif [[ -n "${{ github.event.inputs.release_tag }}" ]]; then
+            TAG="${{ github.event.inputs.release_tag }}"
+          else
+            TAG="nightly"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Export Linux & Windows Public Releases
+        run: |
+          export GODOT_BIN="/tmp/godot-bin/Godot_v${GODOT_VERSION}_linux.x86_64"
+          chmod +x scripts/build_release.sh
+          ./scripts/build_release.sh "Linux Public Release" "$PWD/builds/linux/blindspot-${{ steps.meta.outputs.tag }}-linux-x86_64"
+          ./scripts/build_release.sh "Windows Public Release" "$PWD/builds/windows/blindspot-${{ steps.meta.outputs.tag }}-windows-x86_64.exe"
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: blindspot-${{ steps.meta.outputs.tag }}
+          path: |
+            builds/linux/blindspot-${{ steps.meta.outputs.tag }}-linux-x86_64
+            builds/windows/blindspot-${{ steps.meta.outputs.tag }}-windows-x86_64.exe
+
+      - name: Publish GitHub Release on tags
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          gh release create "$TAG" \
+            "builds/linux/blindspot-${TAG}-linux-x86_64" \
+            "builds/windows/blindspot-${TAG}-windows-x86_64.exe" \
+            --prerelease \
+            --title "Blindspot ${TAG}" \
+            --generate-notes || \
+          gh release upload "$TAG" \
+            "builds/linux/blindspot-${TAG}-linux-x86_64" \
+            "builds/windows/blindspot-${TAG}-windows-x86_64.exe" \
+            --clobber

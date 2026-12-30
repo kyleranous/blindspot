@@ -8,6 +8,7 @@ signal launch_mission_requested(env_idx: int)
 signal environment_preview_requested(env_idx: int)
 signal profile_selected(profile: Dictionary)
 signal drone_shop_toggled(is_open: bool)
+signal feedback_requested
 signal help_requested
 signal quit_requested
 
@@ -44,6 +45,7 @@ var _update_url: String = AppVersion.RELEASES_PAGE_URL
 
 @onready var _drone_shop_btn: Button = %DroneShopBtn
 @onready var _launch_btn: Button = %LaunchMissionBtn
+@onready var _feedback_btn: Button = %MenuFeedbackBtn
 @onready var _help_btn: Button = %MenuHelpBtn
 @onready var _quit_btn: Button = %QuitBtn
 
@@ -73,6 +75,7 @@ func _connect_signals() -> void:
 	_launch_btn.pressed.connect(func() -> void:
 		launch_mission_requested.emit(_selected_env_idx)
 	)
+	_feedback_btn.pressed.connect(func() -> void: feedback_requested.emit())
 	_help_btn.pressed.connect(func() -> void: help_requested.emit())
 	_quit_btn.pressed.connect(func() -> void: quit_requested.emit())
 	_menu_update_btn.pressed.connect(func() -> void:
@@ -234,7 +237,7 @@ func _set_shop_open(open: bool) -> void:
 	_left_env_card.visible = not open
 	_right_profile_card.visible = not open
 	_drone_shop_panel.visible = open
-	_drone_shop_btn.text = "← Back to Menu" if open else "Drone Shop"
+	_drone_shop_btn.text = "← Back to Menu" if open else "Workbench"
 	_launch_btn.text = "FLY THIS BUILD  →" if open else "LAUNCH MISSION  →"
 	if open:
 		_sync_shop_controls_from_drone()

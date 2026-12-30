@@ -6,19 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), wit
 
 ---
 
-## [0.1.1a] — In Development (`dev`)
+## [0.1.1a] — 2026-12-30
 
 ### Added
 - **In-Simulator Startup Update Checker:**
   - Added [app_version.gd](scripts/core/app_version.gd) as the single version source of truth (`0.1.1a`) with SemVer + prerelease suffix (`a` / `b` / `rc`) comparison.
   - Added [update_checker.gd](scripts/core/update_checker.gd) querying `kyleranous/blindspot` GitHub Releases via non-blocking `HTTPRequest` with a `4.0 s` offline-safe timeout.
   - Wired clickable **`Update <tag> ↗`** / **`Download ↗`** banners (with dismiss `×` and live `Up to date` / `Offline` status) into `MainMenu` and `GcsHud`.
+- **In-App Tester Feedback & Bug Reporting:**
+  - Added [feedback_reporter.gd](scripts/core/feedback_reporter.gd) wired to **`Feedback`** / **`Report Bug / Feedback ↗`** buttons on `MainMenu` and `GcsHud`, auto-bundling version, OS/GPU, active world, airframe/sensor loadout, FPS/draw calls, and recent audit log into a pre-filled GitHub Issue URL (plus offline `user://feedback_report.json`).
+  - Added `.github/ISSUE_TEMPLATE/bug_report.yml` and `feature_request.yml`.
+- **Automated Release & Nightly CI Workflow:** Added [.github/workflows/build-releases.yml](.github/workflows/build-releases.yml) exporting Linux and Windows Public Release binaries cleanly via Godot 4.8 headless templates.
 - **Decoupled `SensorBus` & Self-Describing Module Manifests:**
   - Added declarative `capabilities` and `slam_profile` fusion descriptors to [drone_module_config.gd](scripts/core/drone_module_config.gd) and every catalog module in [catalog.gd](resources/catalog.gd) (`fov_deg`, `vfov_slices_deg`, `ray_count`, `min/max_range_m`, noise curves, `trust_weight`, glass reflection rules, dark-mode behavior, and 3D ray styling).
   - Added [sensor_bus.gd](scripts/core/sensor_bus.gd) pub/sub bus (`registry_updated`, `range_scan_published`, `glass_barrier_published`, `odometry_published`) decoupling hardware/simulated sensors from onboard autonomy.
 - **Changelog:** Started [CHANGELOG.md](CHANGELOG.md) to track releases and patch milestones.
 
 ### Changed
+- **Renamed "Drone Shop" → "Workbench"** across `MainMenu`, HUD, and roadmap docs.
 - **Pure Data-Driven Sensor Producer ([sensor_suite.gd](scripts/drone/sensor_suite.gd)):** Removed hardcoded per-sensor `if/elif` chains—`SensorSuite` now iterates over all active `slam_capable` modules registered on `SensorBus`, samples each from its manifest, renders all active sensor beams simultaneously, and publishes canonical `RangeScan` packets tagged by `module_id`.
 - **Central Multi-Sensor SLAM & VFH+ Fusion ([autonomy_navigator.gd](scripts/drone/autonomy_navigator.gd), [quadcopter_controller.gd](scripts/drone/quadcopter_controller.gd)):** Central SLAM subscribes to `SensorBus`, weights occupancy grid log-odds updates by each module's `trust_weight`, and fuses scans from multiple simultaneous sensors (e.g. `Gemini2+mmWave`) into one occupancy map and unified 72-bin polar VFH+ obstacle array.
 

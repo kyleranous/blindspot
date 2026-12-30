@@ -116,6 +116,11 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.35, 0.96, 0.72, 1)
 text = "Update Available ↗"
 
+[node name="MenuFeedbackBtn" type="Button" parent="MenuRoot/TopHeader/HeaderHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Feedback"
+
 [node name="MenuHelpBtn" type="Button" parent="MenuRoot/TopHeader/HeaderHBox"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -252,7 +257,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.35, 0.92, 0.88, 1)
 theme_override_font_sizes/font_size = 13
-text = "DRONE SHOP — CUSTOMIZE BUILD"
+text = "WORKBENCH — CUSTOMIZE BUILD"
 
 [node name="ShopBackBtn" type="Button" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopHeader"]
 unique_name_in_owner = true
@@ -329,8 +334,8 @@ layout_mode = 2
 bbcode_enabled = true
 fit_content = true
 theme_override_font_sizes/normal_font_size = 10
-text = "[color=#fbbf24][b]Coming Soon — Full Field-Repair Drone Shop[/b][/color]
-Per-arm asymmetric motor & prop builder (M1–M4), CG/yaw-torque solver, and exportable PX4/ArduPilot base profiles."
+text = "[color=#fbbf24][b]Coming Soon — Full Engineering Workbench[/b][/color]
+Hardpoint slots & bus budgets, custom sensor/motor/prop designers, per-arm asymmetric field-repair solver, and parametric frame CAD."
 
 [node name="BottomActionBar" type="PanelContainer" parent="MenuRoot"]
 layout_mode = 1
@@ -356,7 +361,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(150, 38)
 layout_mode = 2
 toggle_mode = true
-text = "Drone Shop"
+text = "Workbench"
 
 [node name="LaunchMissionBtn" type="Button" parent="MenuRoot/BottomActionBar/ActionHBox"]
 unique_name_in_owner = true

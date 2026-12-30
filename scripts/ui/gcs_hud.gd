@@ -12,6 +12,7 @@ signal blinds_mode_cycled
 signal environment_cycled
 signal environment_selected(env_idx: int)
 signal main_menu_requested
+signal feedback_requested
 
 var _drone: QuadcopterController
 var _airframe_presets: Array[AirframeConfig] = []
@@ -49,6 +50,7 @@ var _has_pending_update: bool = false
 @onready var _ir_btn: Button = %IrBtn
 @onready var _rays_btn: Button = %RaysBtn
 @onready var _perf_toggle_btn: Button = %PerfToggleBtn
+@onready var _hud_feedback_btn: Button = %HudFeedbackBtn
 
 @onready var _bay_drawer: PanelContainer = %BayDrawer
 @onready var _bay_close_btn: Button = %BayCloseBtn
@@ -155,6 +157,10 @@ func _connect_ui_signals() -> void:
 	)
 	_perf_toggle_btn.toggled.connect(func(on: bool) -> void:
 		_perf_panel.visible = on
+	)
+	_hud_feedback_btn.pressed.connect(func() -> void:
+		_env_menu_btn.button_pressed = false
+		feedback_requested.emit()
 	)
 
 	_airframe_select.item_selected.connect(_on_airframe_selected)
