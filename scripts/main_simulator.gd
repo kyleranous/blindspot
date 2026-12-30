@@ -115,6 +115,7 @@ func load_environment(env_type: SimEnvironment) -> void:
 			drone.sensor_suite.auto_sky_gps = false
 			drone.navigator.outdoor_terrain_mode = false
 			drone.navigator.enable_indoor_stair_recon = true
+			drone.navigator.recon_policy = AutonomyNavigator.ReconPolicy.INDOOR_MULTI_FLOOR
 			drone.navigator.terrain_height_provider = Callable()
 			drone.navigator.max_auto_speed_mps = 2.0
 			drone.navigator.configure_map_bounds(0.25, Vector2.ZERO)
@@ -134,6 +135,7 @@ func load_environment(env_type: SimEnvironment) -> void:
 			drone.sensor_suite.auto_sky_gps = true
 			drone.navigator.outdoor_terrain_mode = false
 			drone.navigator.enable_indoor_stair_recon = false
+			drone.navigator.recon_policy = AutonomyNavigator.ReconPolicy.NEIGHBORHOOD_STREET_SWEEP
 			drone.navigator.terrain_height_provider = Callable()
 			drone.navigator.max_auto_speed_mps = 3.2
 			drone.navigator.configure_map_bounds(0.55, Vector2(14.0, 14.0))
@@ -154,6 +156,8 @@ func load_environment(env_type: SimEnvironment) -> void:
 			drone.sensor_suite.auto_sky_gps = true
 			drone.navigator.outdoor_terrain_mode = true
 			drone.navigator.enable_indoor_stair_recon = false
+			drone.navigator.recon_policy = AutonomyNavigator.ReconPolicy.MOUNTAIN_CORRIDOR_RECON
+			drone.navigator.outdoor_agl_m = 10.0
 			drone.navigator.terrain_height_provider = Callable(mtn, "sample_height")
 			drone.navigator.max_auto_speed_mps = 8.0
 			drone.navigator.configure_map_bounds(12.0, Vector2(0.0, -450.0))

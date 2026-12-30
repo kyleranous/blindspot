@@ -418,10 +418,16 @@ func _sample_slam_module(mod: DroneModuleConfig) -> Dictionary:
 	var ranges := PackedFloat32Array()
 	var hits := PackedVector3Array()
 	var ray_flags := PackedInt32Array()
+	var hit_top_y := PackedFloat32Array()
+	var clear_above := PackedByteArray()
 	angles.resize(ray_count)
 	ranges.resize(ray_count)
 	hits.resize(ray_count)
 	ray_flags.resize(ray_count)
+	hit_top_y.resize(ray_count)
+	clear_above.resize(ray_count)
+	hit_top_y.fill(-100.0)
+	clear_above.fill(0)
 
 	var exclude_rids: Array[RID] = [_drone_body.get_rid()]
 	var leak_count: int = 0
@@ -440,9 +446,12 @@ func _sample_slam_module(mod: DroneModuleConfig) -> Dictionary:
 		var best_dist: float = max_range_m
 		var best_hit_pos: Vector3 = origin + horiz_dir * max_range_m
 		var flag: int = base_flag
+		var top_slice_dist: float = max_range_m
+		var top_pitch: float = pitch_rows[pitch_rows.size() - 1]
 
 		## 1. Sample opaque world obstacles across all elevation slices in module's manifest
-		for pitch in pitch_rows:
+		for pi in range(pitch_rows.size()):
+			var pitch: float = pitch_rows[pi]
 			var cp: float = cos(pitch)
 			var sp: float = sin(pitch)
 			var r_dir := Vector3(horiz_dir.x * cp, sp, horiz_dir.z * cp)
@@ -453,14 +462,32 @@ func _sample_slam_module(mod: DroneModuleConfig) -> Dictionary:
 			var opaque_res: Dictionary = space_state.intersect_ray(opaque_q)
 			if not opaque_res.is_empty():
 				var hp: Vector3 = opaque_res["position"]
+				var h_dist: float = Vector2(hp.x - origin.x, hp.z - origin.z).length()
+				if pi == pitch_rows.size() - 1 and top_pitch > 0.05:
+					top_slice_dist = h_dist
 				if is_multi_row_3d:
 					var dy: float = hp.y - origin.y
 					if dy <= -0.42 or dy >= 0.52:
 						continue
-				var h_dist: float = Vector2(hp.x - origin.x, hp.z - origin.z).length()
 				if h_dist >= min_range_m and h_dist < best_dist:
 					best_dist = h_dist
 					best_hit_pos = hp
+
+		## For 3D mmWave radar (elevation beamwidth), probe overhead clearance on close hits (<7m)
+		var has_elev_probe: bool = is_multi_row_3d and top_pitch > 0.05
+		if not has_elev_probe and str(prof.get("sensor_kind", "")) == "mmwave_rf" and best_dist < minf(max_range_m - 0.2, 7.0):
+			has_elev_probe = true
+			var up_pitch: float = deg_to_rad(16.0)
+			var u_dir := Vector3(horiz_dir.x * cos(up_pitch), sin(up_pitch), horiz_dir.z * cos(up_pitch))
+			var up_q := PhysicsRayQueryParameters3D.create(origin, origin + u_dir * (best_dist + 1.2))
+			up_q.collision_mask = HouseBuilder.LAYER_LIDAR_OPAQUE
+			up_q.exclude = exclude_rids
+			var up_res: Dictionary = space_state.intersect_ray(up_q)
+			if not up_res.is_empty():
+				var uhp: Vector3 = up_res["position"]
+				top_slice_dist = Vector2(uhp.x - origin.x, uhp.z - origin.z).length()
+			else:
+				top_slice_dist = max_range_m
 
 		## 2. Check clear window glass pane (Layer 3) between sensor and opaque hit
 		var glass_q := PhysicsRayQueryParameters3D.create(origin, origin + horiz_dir * best_dist)
@@ -514,6 +541,17 @@ func _sample_slam_module(mod: DroneModuleConfig) -> Dictionary:
 			var noisy_dist: float = clampf(best_dist + jitter, min_range_m, max_range_m)
 			ranges[i] = noisy_dist
 			hits[i] = Vector3(origin.x + horiz_dir.x * noisy_dist, best_hit_pos.y, origin.z + horiz_dir.z * noisy_dist)
+			## 2.5D obstacle-top estimation purely from elevation sensor rays (no world oracle!)
+			if has_elev_probe and not (flag in [1, 2, 3, 5]):
+				if top_slice_dist > best_dist + 0.65:
+					clear_above[i] = 1
+					hit_top_y[i] = best_hit_pos.y + 0.35
+				else:
+					clear_above[i] = 0
+					hit_top_y[i] = best_hit_pos.y + 3.2
+			else:
+				clear_above[i] = 0
+				hit_top_y[i] = best_hit_pos.y + 3.2
 		else:
 			ranges[i] = max_range_m
 			hits[i] = origin + horiz_dir * max_range_m
@@ -529,6 +567,8 @@ func _sample_slam_module(mod: DroneModuleConfig) -> Dictionary:
 		"ranges": ranges,
 		"hits": hits,
 		"ray_flags": ray_flags,
+		"hit_top_y": hit_top_y,
+		"clear_above": clear_above,
 		"max_range_m": max_range_m,
 		"fov_rad": fov_rad,
 		"trust_weight": trust_weight,

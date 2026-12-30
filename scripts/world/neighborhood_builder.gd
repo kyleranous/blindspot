@@ -260,22 +260,23 @@ func _build_enterable_house1_home_base() -> void:
 	var oak_mat := _mat(Color(0.64, 0.50, 0.35), 0.68, 0.0)
 	var drive_mat := _mat(Color(0.66, 0.66, 0.64), 0.90, 0.0)
 
-	## Driveway connecting House 1 open walkout portal (x=2.8, z=8.0) straight to Maple Ave (z=13.3)
-	_add_visual_box(h1, "H1_Driveway", Vector3(2.8, 0.004, 10.65), Vector3(4.2, 0.04, 5.5), drive_mat)
+	## Driveway connecting House 1 open walkout portal (x=2.1, z=8.0) straight to Maple Ave (z=13.3)
+	_add_visual_box(h1, "H1_Driveway", Vector3(2.1, 0.004, 10.65), Vector3(4.2, 0.04, 5.5), drive_mat)
 
 	## Floor 1 Walkout Basement Slab + (0,0,0) Inductive Charging Dock
 	_add_static_box(f1, "H1_F1Slab", Vector3(0.0, -0.05, 0.0), Vector3(20.0, 0.1, 16.0), concrete_floor)
 	_build_charging_dock_pad(f1)
 
-	## Floor 1 Perimeter Walls: South wall has OPEN 2.6m walkout exit doorway at x[1.5..4.1] to Maple Ave!
+	## Floor 1 Perimeter Walls: South wall has OPEN 2.6m walkout exit doorway at x[0.8..3.4] to Maple Ave
+	## (leaves a clean 0.8m concrete pier before interior partition H1_Part_E_C at x=4.2)
 	_add_wall_with_windows(f1, "H1_F1_N", Vector2(-10.0, -8.0), Vector2(10.0, -8.0), FLOOR1_Y, basement_ext, [
 		{"offset": 11.6, "width": 1.8, "sill_y": 0.90, "head_y": 2.25, "mullions": 0},
 	])
-	## South wall split around open walkout portal x[1.5..4.1]
-	_add_wall(f1, "H1_F1_S_Left", Vector2(-10.0, 8.0), Vector2(1.5, 8.0), FLOOR1_Y, basement_ext)
-	_add_wall(f1, "H1_F1_S_Right", Vector2(4.1, 8.0), Vector2(10.0, 8.0), FLOOR1_Y, basement_ext)
-	_add_static_box(f1, "H1_F1_S_Header", Vector3(2.8, 2.85, 8.0), Vector3(2.6, 0.70, WALL_T), basement_ext)
-	_add_entry_beacon(f1, Vector3(2.8, 0.015, 8.05), Vector3(2.2, 0.02, 0.16))
+	## South wall split around open walkout portal x[0.8..3.4]
+	_add_wall(f1, "H1_F1_S_Left", Vector2(-10.0, 8.0), Vector2(0.8, 8.0), FLOOR1_Y, basement_ext)
+	_add_wall(f1, "H1_F1_S_Right", Vector2(3.4, 8.0), Vector2(10.0, 8.0), FLOOR1_Y, basement_ext)
+	_add_static_box(f1, "H1_F1_S_Header", Vector3(2.1, 2.85, 8.0), Vector3(2.6, 0.70, WALL_T), basement_ext)
+	_add_entry_beacon(f1, Vector3(2.1, 0.015, 8.05), Vector3(2.2, 0.02, 0.16))
 
 	_add_wall(f1, "H1_F1_W", Vector2(-10.0, -8.0), Vector2(-10.0, 8.0), FLOOR1_Y, basement_ext)
 	_add_wall(f1, "H1_F1_E", Vector2(10.0, -8.0), Vector2(10.0, 8.0), FLOOR1_Y, basement_ext)
@@ -363,19 +364,20 @@ func _build_enterable_house2_ranch() -> void:
 	_add_visual_box(h2, "H2_Driveway", Vector3(-2.0, 0.004, 25.3), Vector3(3.8, 0.04, 7.2), drive_mat)
 	_add_static_box(h2, "H2_FloorSlab", Vector3(center_x, -0.05, 34.5), Vector3(16.0, 0.10, 11.0), floor_mat)
 
-	## Front Wall (North, z = 29.0): Open front door at x[-3.1..-0.9] + Living & Bedroom windows with blinds!
+	## Front Wall (North, z = 29.0): Open front door at x[-3.1..-0.9] + room-centered windows clear of partitions x=-5.2 & x=+1.4!
 	_add_wall_with_windows(h2, "H2_Wall_N_Left", Vector2(x0, z0), Vector2(-3.1, z0), 0.0, ext_mat, [
-		{"offset": 3.2, "width": 2.4, "sill_y": 0.85, "head_y": 2.35, "mullions": 1},
+		{"offset": 2.4, "width": 2.2, "sill_y": 0.85, "head_y": 2.35, "mullions": 1},
 	])
 	_add_wall_with_windows(h2, "H2_Wall_N_Right", Vector2(-0.9, z0), Vector2(x1, z0), 0.0, ext_mat, [
-		{"offset": 3.5, "width": 2.6, "sill_y": 0.85, "head_y": 2.35, "mullions": 1},
+		{"offset": 4.6, "width": 2.2, "sill_y": 0.85, "head_y": 2.35, "mullions": 1},
 	])
 	_add_static_box(h2, "H2_FrontDoorHeader", Vector3(-2.0, 2.82, z0), Vector3(2.2, 0.76, WALL_T), ext_mat)
 	_add_entry_beacon(h2, Vector3(-2.0, 0.015, z0 - 0.12), Vector3(2.0, 0.02, 0.16))
 
-	## Rear Wall (South, z = 40.0): Open rear patio door at x[1.2..3.4] + rear windows with blinds!
+	## Rear Wall (South, z = 40.0): Open rear patio door at x[1.2..3.4] + two room-centered windows clear of partition x=-5.2!
 	_add_wall_with_windows(h2, "H2_Wall_S_Left", Vector2(x0, z1), Vector2(1.2, z1), 0.0, ext_mat, [
-		{"offset": 4.2, "width": 2.6, "sill_y": 0.85, "head_y": 2.35, "mullions": 1},
+		{"offset": 2.4, "width": 2.2, "sill_y": 0.85, "head_y": 2.35, "mullions": 1},
+		{"offset": 8.0, "width": 2.6, "sill_y": 0.85, "head_y": 2.35, "mullions": 1},
 	])
 	_add_wall(h2, "H2_Wall_S_Right", Vector2(3.4, z1), Vector2(x1, z1), 0.0, ext_mat)
 	_add_static_box(h2, "H2_RearDoorHeader", Vector3(2.3, 2.82, z1), Vector3(2.2, 0.76, WALL_T), ext_mat)
@@ -454,8 +456,10 @@ func _build_enterable_house3_colonial() -> void:
 	_add_static_box(f1, "H3_FrontDoorHeader", Vector3(x0, 2.82, 1.0), Vector3(WALL_T, 0.76, 2.2), ext_mat)
 	_add_entry_beacon(f1, Vector3(x0 - 0.12, 0.015, 1.0), Vector3(0.16, 0.02, 2.0))
 
+	## Room-centered North windows cleanly clear of interior partition H3_F1_DivA at x=39.8
 	_add_wall_with_windows(f1, "H3_F1_N", Vector2(x0, z0), Vector2(x1, z0), 0.0, ext_mat, [
-		{"offset": 7.0, "width": 2.6, "sill_y": 0.85, "head_y": 2.35, "mullions": 1},
+		{"offset": 3.4, "width": 2.4, "sill_y": 0.85, "head_y": 2.35, "mullions": 1},
+		{"offset": 10.4, "width": 2.4, "sill_y": 0.85, "head_y": 2.35, "mullions": 1},
 	])
 	_add_wall(f1, "H3_F1_S", Vector2(x0, z1), Vector2(x1, z1), 0.0, ext_mat)
 	_add_wall_with_windows(f1, "H3_F1_E", Vector2(x1, z0), Vector2(x1, z1), 0.0, ext_mat, [

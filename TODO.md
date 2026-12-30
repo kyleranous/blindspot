@@ -48,16 +48,13 @@ Tracking active bugs uncovered during playtesting, sim-to-real onboard autonomy 
 
 ## 2. Auto-Recon Mode — Rules & Multi-Environment Logic
 
-- [ ] **Define explicit environment-aware Auto-Recon policies** instead of one hardcoded indoor basement state machine:
-  - **House (Indoor Recon):** Room-by-room frontier exploration → stairwell detection (not hardcoded coordinates) → Floor 2 recon → RTH to `(0,0,0)` dock.
-  - **Neighborhood (Outdoor + Multi-Building Recon):**
-    - Mission rules: stay within geofence / street perimeter, choose outdoor street/yard sweep vs. entering discovered open doorways, track which buildings/floors have already been cleared, avoid getting trapped looping up/down Home Base stairs.
-    - Never blindly trigger Home Base's hardcoded stairwell coordinates when the drone isn't inside Home Base.
-  - **Mountain 5km (Wilderness Search / Corridor Recon):**
-    - Replace indoor frontier-chasing with real outdoor search patterns: **lawnmower/expanding-spiral search**, **ridge/valley corridor sweep**, **waypoint-to-waypoint recon** (e.g., Launch → 500 m Beacon → 1 km Fire Lookout → RTH), and true 3D canopy/slope avoidance.
-- [ ] **Dynamic Stairwell Detection** (replace hardcoded `HouseBuilder.STAIR_X` coordinates so enterable houses #2/#3 and future buildings work generically).
-- [ ] **2.5D / 3D Altitude-Aware A\* Routing:** Upgrade occupancy cells to track obstacle height & ceiling clearance (populated from 3D RGB-D depth slices + ToF) so `AUTO_RECON` and waypoint routing can climb cleanly *over* cars, fences, and low furniture instead of always detouring at a single fixed elevation.
-- [ ] **Safe A\* Failure Handling:** Hover/re-evaluate/abort cleanly if no valid obstacle-free path exists (never fly blind in a straight line through walls).
+- [x] **Define explicit environment-aware Auto-Recon policies** (`AutonomyNavigator.ReconPolicy`) instead of one hardcoded indoor basement state machine:
+  - **House (`INDOOR_MULTI_FLOOR`):** Room-by-room frontier exploration + vision 360° look-around → stairwell climb → Floor 2 recon → RTH to `(0,0,0)` dock.
+  - **Neighborhood (`NEIGHBORHOOD_STREET_SWEEP`):** Exits Home Base walkout portal cleanly at `1.25 m`, climbs to `4.8 m` street-recon altitude to sweep Maple Ave & Oak Ln with 2.5D fly-over routing, then descends and re-enters Home Base to dock at `(0,0,0)` (never loops Home Base stairs).
+  - **Mountain 5km (`MOUNTAIN_CORRIDOR_RECON`):** Wilderness corridor search & 1 km range mission (`Valley Entry Overlook → Alpine Lake Basin → 500 m Relay Beacon → 1.0 km Fire Lookout Tower → RTH`) at `10 m` terrain-following AGL with VFH+ tree avoidance.
+- [ ] **Dynamic Stairwell Detection** (replace remaining hardcoded `HouseBuilder.STAIR_X` coordinates so enterable houses #2/#3 and future buildings work generically).
+- [x] **2.5D / 3D Altitude-Aware A\* Routing:** Upgraded `SensorSuite` (`hit_top_y` + `clear_above` from 3D RGB-D `+24°`/`+22°` vertical slices & mmWave overhead probes) and `AutonomyNavigator` (`grid_obs_top_y`, `grid_clear_above`, climb-penalized A\* traversal, and smooth `_compute_path_flyover_altitude` lookahead) so the drone climbs cleanly *over* cars, fences, and low furniture while routing *around* full-height walls and sealed glass.
+- [x] **Safe A\* Failure Handling:** Hover/re-evaluate/abort cleanly if no valid obstacle-free path exists (`_has_clear_lidar_los` guard + `PATH_BLOCKED` safe hover, never flying blind through walls).
 
 ---
 
@@ -143,7 +140,7 @@ Tracking active bugs uncovered during playtesting, sim-to-real onboard autonomy 
 
 ## 8. Worlds, Building Geometry Polish & Visual Realism
 
-- [ ] **House & Neighborhood Geometry Cleanup:** Fix interior partition walls intersecting/splitting window cutouts in [house_builder.gd](file:///home/kyle/step-sister/scripts/world/house_builder.gd) and [neighborhood_builder.gd](file:///home/kyle/step-sister/scripts/world/neighborhood_builder.gd); validate partition endpoints against window intervals or migrate to clean modular `.tscn` building blocks.
+- [x] **House & Neighborhood Geometry Cleanup:** Fixed all interior partition walls intersecting/splitting exterior window cutouts and doorway jambs in [neighborhood_builder.gd](file:///home/kyle/step-sister/scripts/world/neighborhood_builder.gd) (Ranch front/rear windows, Colonial north wall, and Home Base walkout doorway pier).
 - [ ] **Realistic PBR Textures (Later Pass):** Upgrade flat vertex-colored surfaces to realistic PBR materials (siding, drywall, asphalt, wood, grass, pine bark) grouped by material family / texture atlas to preserve low draw calls.
 
 ---

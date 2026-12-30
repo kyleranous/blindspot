@@ -20,6 +20,12 @@ enum FlightMode {
 	EMERGENCY_STOP,
 }
 
+enum ReconPolicy {
+	INDOOR_MULTI_FLOOR,
+	NEIGHBORHOOD_STREET_SWEEP,
+	MOUNTAIN_CORRIDOR_RECON,
+}
+
 const NUM_FLOORS: int = 2
 const GRID_SIZE: int = 120
 const FLOOR_SPLIT_Y: float = 3.05 ## Above this altitude = Floor 2 (index 1)
@@ -46,6 +52,7 @@ var outdoor_agl_m: float = 6.5
 var max_auto_speed_mps: float = 2.0
 var outdoor_terrain_mode: bool = false
 var enable_indoor_stair_recon: bool = true
+var recon_policy: ReconPolicy = ReconPolicy.INDOOR_MULTI_FLOOR
 var terrain_height_provider: Callable = Callable()
 
 ## Stairwell vertical transition state
@@ -79,6 +86,9 @@ var _vision_scan_yaw_remaining: float = 0.0
 var _sensor_bus: SensorBus
 var _latest_scans_by_module: Dictionary = {} ## module_id -> RangeScanPacket Dictionary
 var _fused_module_ids: PackedStringArray = PackedStringArray()
+var _recon_legs: Array[Dictionary] = []
+var _recon_leg_idx: int = 0
+var _flyover_log_cooldown_s: float = 0.0
 
 ## Zero-allocation A* Binary Min-Heap scratch buffers
 const GRID_CELLS: int = GRID_SIZE * GRID_SIZE
@@ -116,9 +126,17 @@ func reset_slam_map() -> void:
 		var lo := PackedFloat32Array()
 		lo.resize(GRID_CELLS)
 		lo.fill(0.0)
+		var top_y := PackedFloat32Array()
+		top_y.resize(GRID_CELLS)
+		top_y.fill(-100.0)
+		var clr_abv := PackedByteArray()
+		clr_abv.resize(GRID_CELLS)
+		clr_abv.fill(0)
 		floor_maps.append({
 			"grid_state": gs,
 			"grid_log_odds": lo,
+			"grid_obs_top_y": top_y,
+			"grid_clear_above": clr_abv,
 			"frontier_cells": [] as Array[Vector2i],
 			"trail_points": PackedVector2Array(),
 			"unreachable": [] as Array[Vector2i],
@@ -236,8 +254,9 @@ func request_mode(
 			(fm["unreachable"] as Array).clear()
 		has_active_target = false
 		current_path_world.clear()
+		_build_recon_legs_for_policy()
 		## Vision-only limited-FOV sensors (e.g., 91° Orbbec Gemini 2) do a 360° look-around spin at takeoff
-		_vision_scan_yaw_remaining = TAU if _scan_fov_rad < 5.5 else 0.0
+		_vision_scan_yaw_remaining = TAU if (_scan_fov_rad < 5.5 and recon_policy == ReconPolicy.INDOOR_MULTI_FLOOR) else 0.0
 	elif new_mode in [FlightMode.HOVER_MANUAL, FlightMode.DISARMED, FlightMode.EMERGENCY_STOP, FlightMode.LANDING]:
 		_has_pending_click = false
 		has_active_target = false
@@ -413,6 +432,12 @@ func ingest_range_scan_packet(packet: Dictionary) -> void:
 	var start_cell: Vector2i = world_to_grid(origin_xz)
 	_mark_cell(fm, start_cell.x, start_cell.y, -0.7 * trust_weight)
 
+	var hit_tops: PackedFloat32Array = packet.get("hit_top_y", PackedFloat32Array())
+	var clr_above: PackedByteArray = packet.get("clear_above", PackedByteArray())
+	var has_25d: bool = (hit_tops.size() == angles.size() and clr_above.size() == angles.size())
+	var grid_tops: PackedFloat32Array = fm["grid_obs_top_y"]
+	var grid_clr: PackedByteArray = fm["grid_clear_above"]
+
 	for i in range(angles.size()):
 		var a: float = angles[i]
 		var r: float = ranges[i]
@@ -420,6 +445,19 @@ func ingest_range_scan_packet(packet: Dictionary) -> void:
 		var end_pos: Vector2 = origin_xz + Vector2(-sin(a), -cos(a)) * r
 		var end_cell: Vector2i = world_to_grid(end_pos)
 		_raytrace_bresenham(fm, start_cell, end_cell, hit_obstacle, trust_weight)
+		if hit_obstacle and has_25d:
+			var e_idx: int = end_cell.y * GRID_SIZE + end_cell.x
+			var prev_top: float = grid_tops[e_idx]
+			var meas_top: float = hit_tops[i]
+			if prev_top < -50.0:
+				grid_tops[e_idx] = meas_top
+				grid_clr[e_idx] = clr_above[i]
+			else:
+				grid_tops[e_idx] = maxf(prev_top, meas_top)
+				if clr_above[i] == 0:
+					grid_clr[e_idx] = 0
+				elif grid_tops[e_idx] < _get_max_flyover_y() - 0.85:
+					grid_clr[e_idx] = 1
 
 	fm["frontiers_dirty"] = true
 	last_slam_ingest_ms = float(Time.get_ticks_usec() - t0_us) * 0.001
@@ -742,6 +780,8 @@ func compute_autonomy_velocity(
 		_glass_seal_log_cooldown_s = maxf(0.0, _glass_seal_log_cooldown_s - delta)
 	if _path_blocked_log_cooldown_s > 0.0:
 		_path_blocked_log_cooldown_s = maxf(0.0, _path_blocked_log_cooldown_s - delta)
+	if _flyover_log_cooldown_s > 0.0:
+		_flyover_log_cooldown_s = maxf(0.0, _flyover_log_cooldown_s - delta)
 
 	## Throttled 4 Hz frontier refresh over explored bounding box (eliminates 15 Hz full-grid scan)
 	_frontier_refresh_accum_s += delta
@@ -923,7 +963,77 @@ func _compute_stair_slope_altitude(z_pos: float) -> float:
 	return lerpf(f1_alt, f2_alt, t)
 
 
+func _build_recon_legs_for_policy() -> void:
+	_recon_legs.clear()
+	_recon_leg_idx = 0
+	if recon_policy == ReconPolicy.NEIGHBORHOOD_STREET_SWEEP:
+		## Clean exit from Home Base walkout doorway -> outdoor Maple Ave & Oak Ln sweep -> re-enter Home Base
+		_recon_legs = [
+			{"name": "Exit Walkout Portal", "pos": Vector2(2.1, 8.6), "alt": 1.25, "rad": 1.1},
+			{"name": "Home Base Driveway", "pos": Vector2(2.1, 14.0), "alt": 2.4, "rad": 1.6},
+			{"name": "Maple Ave West", "pos": Vector2(-28.0, 17.5), "alt": 4.8, "rad": 2.5},
+			{"name": "Maple / Oak Intersection", "pos": Vector2(21.5, 17.5), "alt": 4.8, "rad": 2.5},
+			{"name": "Oak Ln North Sweep", "pos": Vector2(21.5, -24.0), "alt": 4.8, "rad": 2.5},
+			{"name": "Oak Ln South Sweep", "pos": Vector2(21.5, 46.0), "alt": 4.8, "rad": 2.5},
+			{"name": "Maple Ave East Sweep", "pos": Vector2(46.0, 17.5), "alt": 4.8, "rad": 2.5},
+			{"name": "Return to Driveway", "pos": Vector2(2.1, 13.8), "alt": 2.2, "rad": 1.6},
+			{"name": "Enter Walkout Portal", "pos": Vector2(2.1, 6.8), "alt": 1.25, "rad": 1.1},
+		]
+	elif recon_policy == ReconPolicy.MOUNTAIN_CORRIDOR_RECON:
+		## Wilderness search & 1 km range corridor sweep
+		_recon_legs = [
+			{"name": "Valley Entry Overlook", "pos": Vector2(15.0, -140.0), "alt": -1.0, "rad": 6.0},
+			{"name": "Alpine Lake Basin", "pos": Vector2(-200.0, -330.0), "alt": -1.0, "rad": 8.0},
+			{"name": "500m Valley Relay Beacon", "pos": Vector2(20.0, -500.0), "alt": -1.0, "rad": 7.0},
+			{"name": "1.0km Fire Lookout Tower", "pos": Vector2(0.0, -1000.0), "alt": -1.0, "rad": 8.0},
+		]
+
+
+func _step_corridor_recon(delta: float, drone_pos: Vector3, drone_yaw: float) -> Dictionary:
+	if _recon_leg_idx >= _recon_legs.size():
+		request_mode(FlightMode.RETURN_TO_ORIGIN, "AUTONOMY", active_owner_tier, "Recon legs complete -> RTH (0,0,0)", true)
+		return {
+			"vel_xz": Vector2.ZERO,
+			"target_alt": get_cruise_altitude_for_floor(0),
+			"target_yaw": drone_yaw,
+			"motors_armed": true,
+		}
+
+	var leg: Dictionary = _recon_legs[_recon_leg_idx]
+	var leg_pos: Vector2 = leg["pos"]
+	var leg_rad: float = float(leg.get("rad", 2.5))
+
+	if not has_active_target or active_target_world.distance_to(leg_pos) > 0.1:
+		active_target_world = leg_pos
+		active_target_floor = 0
+		has_active_target = true
+		current_path_world.clear()
+		_log_audit("RECON_LEG", "AUTONOMY", "AUTONOMY", "Leg %d/%d: %s" % [_recon_leg_idx + 1, _recon_legs.size(), str(leg["name"])])
+
+	if _drone_pos_xz.distance_to(leg_pos) <= leg_rad:
+		_recon_leg_idx += 1
+		has_active_target = false
+		current_path_world.clear()
+		if _recon_leg_idx >= _recon_legs.size():
+			request_mode(FlightMode.RETURN_TO_ORIGIN, "AUTONOMY", active_owner_tier, "Corridor recon complete -> RTH", true)
+			return {
+				"vel_xz": Vector2.ZERO,
+				"target_alt": get_cruise_altitude_for_floor(0),
+				"target_yaw": drone_yaw,
+				"motors_armed": true,
+			}
+
+	var cmd: Dictionary = _step_waypoint_follow(delta, drone_pos, drone_yaw, false)
+	var leg_alt: float = float(leg.get("alt", -1.0))
+	if leg_alt > 0.0:
+		cmd["target_alt"] = maxf(float(cmd["target_alt"]), leg_alt) if leg_alt > 2.0 else leg_alt
+	return cmd
+
+
 func _step_auto_recon(delta: float, drone_pos: Vector3, drone_yaw: float) -> Dictionary:
+	if recon_policy != ReconPolicy.INDOOR_MULTI_FLOOR:
+		return _step_corridor_recon(delta, drone_pos, drone_yaw)
+
 	var floor_alt: float = get_cruise_altitude_for_floor(current_floor)
 	if drone_pos.y < floor_alt - 0.25:
 		return {
@@ -1166,12 +1276,19 @@ func _step_waypoint_follow(delta: float, drone_pos: Vector3, drone_yaw: float, i
 		var yaw_dir: Vector2 = final_vel.normalized() if final_vel.dot(desired_dir) > 0.25 else desired_dir
 		target_yaw = atan2(-yaw_dir.x, -yaw_dir.y)
 
-	## Look slightly ahead when following mountainous terrain so we climb ahead of steep ridges
+	## 2.5D Altitude-Aware Fly-Over: inspect upcoming path for low obstacles (cars, fences, tables)
+	## and smoothly climb over them instead of treating every low object as an infinite-height wall!
 	var target_alt_out: float = floor_alt
 	if outdoor_terrain_mode:
 		var ahead_xz: Vector2 = _drone_pos_xz + desired_dir * minf(dist_lookahead, 14.0)
 		var ground_max: float = maxf(get_terrain_ground_y(_drone_pos_xz), get_terrain_ground_y(ahead_xz))
 		target_alt_out = ground_max + outdoor_agl_m
+	var flyover_y: float = _compute_path_flyover_altitude(current_floor, desired_dir)
+	if flyover_y > target_alt_out + 0.15:
+		target_alt_out = flyover_y
+		if _flyover_log_cooldown_s <= 0.0:
+			_flyover_log_cooldown_s = 4.0
+			_log_audit("FLY_OVER_ALT", "AUTONOMY", "AUTONOMY", "Climbing to %.1fm to clear low obstacle" % target_alt_out)
 
 	return {
 		"vel_xz": final_vel,
@@ -1179,6 +1296,48 @@ func _step_waypoint_follow(delta: float, drone_pos: Vector3, drone_yaw: float, i
 		"target_yaw": target_yaw,
 		"motors_armed": true,
 	}
+
+
+func _get_max_flyover_y() -> float:
+	if recon_policy == ReconPolicy.INDOOR_MULTI_FLOOR:
+		return (HouseBuilder.FLOOR2_Y + 2.55) if current_floor == 1 else (HouseBuilder.FLOOR1_Y + 2.55)
+	if outdoor_terrain_mode:
+		return get_terrain_ground_y(_drone_pos_xz) + 32.0
+	return 16.0
+
+
+func _compute_path_flyover_altitude(floor_idx: int, move_dir: Vector2) -> float:
+	var fm: Dictionary = get_floor_map(floor_idx)
+	var states: PackedInt32Array = fm["grid_state"]
+	var obs_tops: PackedFloat32Array = fm["grid_obs_top_y"]
+	var clr_abv: PackedByteArray = fm["grid_clear_above"]
+	var max_fly_y: float = _get_max_flyover_y()
+	var needed_y: float = -100.0
+
+	var sample_pts: Array[Vector2] = [_drone_pos_xz, _drone_pos_xz + move_dir * 0.9, _drone_pos_xz + move_dir * 2.0, _drone_pos_xz + move_dir * 3.2]
+	var accum_d: float = 0.0
+	var prev_p: Vector2 = _drone_pos_xz
+	for wp in current_path_world:
+		sample_pts.append(wp)
+		accum_d += prev_p.distance_to(wp)
+		prev_p = wp
+		if accum_d > 4.2:
+			break
+
+	for pt in sample_pts:
+		var c: Vector2i = world_to_grid(pt)
+		for dz in range(-1, 2):
+			for dx in range(-1, 2):
+				var nx: int = c.x + dx
+				var nz: int = c.y + dz
+				if nx < 0 or nx >= GRID_SIZE or nz < 0 or nz >= GRID_SIZE:
+					continue
+				var idx: int = nz * GRID_SIZE + nx
+				if states[idx] == 1 and clr_abv[idx] == 1:
+					var top_y: float = obs_tops[idx]
+					if top_y > -50.0 and top_y + 0.85 <= max_fly_y:
+						needed_y = maxf(needed_y, top_y + 0.85)
+	return needed_y
 
 
 func _has_clear_lidar_los(goal: Vector2) -> bool:
@@ -1467,7 +1626,11 @@ func _heap_pop() -> int:
 
 func _plan_path_to(goal_world: Vector2, floor_idx: int) -> bool:
 	var t0_us: int = Time.get_ticks_usec()
-	var states: PackedInt32Array = get_floor_map(floor_idx)["grid_state"]
+	var fm: Dictionary = get_floor_map(floor_idx)
+	var states: PackedInt32Array = fm["grid_state"]
+	var obs_tops: PackedFloat32Array = fm["grid_obs_top_y"]
+	var clr_abv: PackedByteArray = fm["grid_clear_above"]
+	var max_fly_y: float = _get_max_flyover_y()
 	var start: Vector2i = world_to_grid(_drone_pos_xz)
 	var goal: Vector2i = world_to_grid(goal_world)
 	if start == goal:
@@ -1497,7 +1660,7 @@ func _plan_path_to(goal_world: Vector2, floor_idx: int) -> bool:
 
 	var hard_r: int = _get_hard_inflate_cells()
 	var soft_r: int = _get_soft_inflate_cells()
-	var allow_unknown: bool = (current_mode == FlightMode.CLICK_TO_MOVE)
+	var allow_unknown: bool = (current_mode == FlightMode.CLICK_TO_MOVE) or (recon_policy != ReconPolicy.INDOOR_MULTI_FLOOR)
 	var expansions: int = 0
 	var max_expansions: int = 2400
 	var found: bool = false
@@ -1527,16 +1690,22 @@ func _plan_path_to(goal_world: Vector2, floor_idx: int) -> bool:
 			if _astar_closed_stamp[n_idx] == stamp:
 				continue
 			var st: int = states[n_idx]
-			if st >= 1:
+			var is_flyover: bool = false
+			if st == 2:
 				continue
+			if st == 1:
+				if clr_abv[n_idx] == 1 and obs_tops[n_idx] > -50.0 and obs_tops[n_idx] + 0.85 <= max_fly_y:
+					is_flyover = true
+				else:
+					continue
 			var near_goal: bool = (absi(nx - goal_x) <= 1 and absi(ny - goal_y) <= 1)
 			if st == -1 and not allow_unknown and not near_goal:
 				continue
 
-			var penalty: float = 0.0
-			if hard_r > 0 and n_idx != start_idx and n_idx != goal_idx and not _is_cell_safe(states, nx, ny, hard_r):
+			var penalty: float = 2.2 if is_flyover else 0.0
+			if not is_flyover and hard_r > 0 and n_idx != start_idx and n_idx != goal_idx and not _is_cell_safe(states, nx, ny, hard_r):
 				continue
-			elif soft_r > 0 and not _is_cell_safe(states, nx, ny, soft_r):
+			elif not is_flyover and soft_r > 0 and not _is_cell_safe(states, nx, ny, soft_r):
 				penalty = 3.2
 			if st == -1:
 				penalty += 1.2

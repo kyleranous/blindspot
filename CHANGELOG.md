@@ -6,6 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), wit
 
 ---
 
+## [0.1.2a] — In Development (`dev`)
+
+### Added
+- **2.5D / Altitude-Aware SLAM & A\* Routing:**
+  - Upgraded [sensor_suite.gd](scripts/drone/sensor_suite.gd) and [catalog.gd](resources/catalog.gd) to estimate obstacle top height (`hit_top_y`) and overhead airspace clearance (`clear_above`) purely from 3D RGB-D elevation slices (`+24°` Gemini 2, `+22°` OAK-D Lite) and 3D mmWave overhead probes.
+  - Upgraded [autonomy_navigator.gd](scripts/drone/autonomy_navigator.gd) with per-cell 2.5D height layers (`grid_obs_top_y`, `grid_clear_above`), climb-penalized A\* fly-over traversal, and smooth lookahead elevation (`_compute_path_flyover_altitude`) so the drone rises cleanly over parked cars, fences, and low furniture instead of treating every low object as an infinite wall.
+- **Environment-Aware Auto-Recon Policies (`AutonomyNavigator.ReconPolicy`):**
+  - **House (`INDOOR_MULTI_FLOOR`):** Multi-floor basement + stairwell + Floor 2 recon + RTH.
+  - **Neighborhood (`NEIGHBORHOOD_STREET_SWEEP`):** 9-leg outdoor Maple Ave & Oak Ln street sweep at `4.8 m` AGL with clean Home Base walkout exit/re-entry and RTH (zero stairwell looping).
+  - **Mountain 5km (`MOUNTAIN_CORRIDOR_RECON`):** Wilderness search & 1 km range corridor (`Valley Entry Overlook → Alpine Lake Basin → 500 m Beacon → 1.0 km Fire Lookout → RTH`) at `10 m` terrain-following AGL.
+
+### Fixed
+- **Neighborhood Window/Wall Geometry Splits ([neighborhood_builder.gd](scripts/world/neighborhood_builder.gd)):** Re-centered windows in Enterable House #2 (Ranch front & rear) and Enterable House #3 (Colonial north) so no interior partition walls bisect window cutouts, and shifted Home Base's walkout doorway slightly left (`x[0.8..3.4]`) for a clean concrete pier before the East partition.
+
+---
+
 ## [0.1.1a] — 2026-12-30
 
 ### Added
