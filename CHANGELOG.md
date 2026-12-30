@@ -1,0 +1,49 @@
+# Changelog
+
+All notable changes to **Blindspot** are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with alpha/pre-release tags (`0.1.xa`) during early development.
+
+---
+
+## [0.1.1a] — In Development (`dev`)
+
+### Added
+- **In-Simulator Startup Update Checker:**
+  - Added [app_version.gd](scripts/core/app_version.gd) as the single version source of truth (`0.1.1a`) with SemVer + prerelease suffix (`a` / `b` / `rc`) comparison.
+  - Added [update_checker.gd](scripts/core/update_checker.gd) querying `kyleranous/blindspot` GitHub Releases via non-blocking `HTTPRequest` with a `4.0 s` offline-safe timeout.
+  - Wired clickable **`Update <tag> ↗`** / **`Download ↗`** banners (with dismiss `×` and live `Up to date` / `Offline` status) into `MainMenu` and `GcsHud`.
+- **Decoupled `SensorBus` & Self-Describing Module Manifests:**
+  - Added declarative `capabilities` and `slam_profile` fusion descriptors to [drone_module_config.gd](scripts/core/drone_module_config.gd) and every catalog module in [catalog.gd](resources/catalog.gd) (`fov_deg`, `vfov_slices_deg`, `ray_count`, `min/max_range_m`, noise curves, `trust_weight`, glass reflection rules, dark-mode behavior, and 3D ray styling).
+  - Added [sensor_bus.gd](scripts/core/sensor_bus.gd) pub/sub bus (`registry_updated`, `range_scan_published`, `glass_barrier_published`, `odometry_published`) decoupling hardware/simulated sensors from onboard autonomy.
+- **Changelog:** Started [CHANGELOG.md](CHANGELOG.md) to track releases and patch milestones.
+
+### Changed
+- **Pure Data-Driven Sensor Producer ([sensor_suite.gd](scripts/drone/sensor_suite.gd)):** Removed hardcoded per-sensor `if/elif` chains—`SensorSuite` now iterates over all active `slam_capable` modules registered on `SensorBus`, samples each from its manifest, renders all active sensor beams simultaneously, and publishes canonical `RangeScan` packets tagged by `module_id`.
+- **Central Multi-Sensor SLAM & VFH+ Fusion ([autonomy_navigator.gd](scripts/drone/autonomy_navigator.gd), [quadcopter_controller.gd](scripts/drone/quadcopter_controller.gd)):** Central SLAM subscribes to `SensorBus`, weights occupancy grid log-odds updates by each module's `trust_weight`, and fuses scans from multiple simultaneous sensors (e.g. `Gemini2+mmWave`) into one occupancy map and unified 72-bin polar VFH+ obstacle array.
+
+---
+
+## [0.1.0a] — 2026-12-30 (Initial Alpha Release)
+
+### Added
+- **Godot 4.8 Digital Twin Core:** Rigid-body Jolt Physics quadcopter controller with critically damped inertia-scaled attitude control, cascaded velocity/altitude stabilization, battery voltage sag & inductive dock recharging, 1 km payload trade-study solver, cardboard arm SVG flat-pattern exporter, and optional UDP SITL bridge.
+- **Main Menu, Drone Shop Preview & Redesigned `Blindspot` GCS HUD:**
+  - Scene-based [main_menu.tscn](scenes/ui/main_menu.tscn), [gcs_hud.tscn](scenes/ui/gcs_hud.tscn), and unified [blindspot_theme.tres](resources/ui/blindspot_theme.tres) (~88% clear default flight viewport).
+  - Live 3D orbiting drone showcase, 4 ready-to-fly drone profiles, interactive Drone Shop airframe/payload/sensor builder, expandable 2D SLAM map (`M`), collapsible Modular Bay (`Tab`) & Audit Log, Environment Popover, Frame-Budget Profiler (`P`), and Controls Cheat-Sheet (`H`).
+- **Plug-and-Play Sensor Ecosystem (Virtual ID EEPROM):**
+  - **Orbbec Gemini 2** (`98 g`, `2.5 W`, 91° × 66° active-IR 3D RGB-D + IMU, dark-ready default).
+  - **OAK-D Lite** (`61 g`, `3.5 W`, 73° × 58° passive stereo RGB-D).
+  - **60GHz mmWave Radar Array** (`38 g`, `1.8 W`, 360° solid-state RF with direct glass reflection).
+  - **RPLIDAR C1** (`110 g`, `2.5 W`, 360° 2D optical LiDAR) + **4x CH101 Ultrasonic Glass Array**, **Matek 3901-L0X Flow + ToF**, **ExpressLRS 2.4GHz RX**, **IR Floodlight**, **M10Q GPS**, **Inductive Charging Coil**, and **Fiber-Optic Tether**.
+- **Autonomy & Multi-Floor SLAM:** 2-floor occupancy grid SLAM, 8-connected frontier exploration, binary min-heap A\* path planner with Pure-Pursuit lookahead, limited-FOV vision-SLAM 360° look-around & turn-before-fly, speed-scaled Polar Histogram VFH+ avoidance, protected glass-pane sealing (`state = 2`), autonomous stairwell transitions, Tier 0–5 Command Arbiter, and Return-to-Origin `(0,0,0)`.
+- **Three Simulation Environments:**
+  - **House (M1):** 2-floor residential basement + main level, 8 clear-glass window cutouts with interactive Venetian blinds (`Open` / `Tilted` / `Closed`), 14-step stairwell, and exterior yard.
+  - **Neighborhood:** Two-street layout (Maple Ave & Oak Ln) with 3 enterable homes, 11 neighbor houses, street trees, lamps, and parked cars.
+  - **Wooded Mountains (5 km × 5 km):** Procedural alpine basin (`HeightMapShape3D` + `ArrayMesh`), ~12,600 centroid-chunked conifer trees, dynamic Jolt tree collider pool, alpine lake, trailhead cabin, 500 m relay beacon, and 1.0 km Fire Lookout Tower.
+- **Standalone Release Builds:** Export presets (`Linux Public Release`, `Linux Manufacturer Edition`, `Windows Public Release`) and [build_release.sh](scripts/build_release.sh) producing self-contained Linux (`x86_64`) and Windows (`.exe`) binaries published to GitHub Releases.
+
+### Performance
+- Zero-allocation flat-array binary min-heap A\*, dirty-bbox 4 Hz frontier refresh, and packed-byte 8 Hz SLAM texture uploads.
+- MultiMesh batching cut Neighborhood draw calls by **74.9%** (`1,011 → 254`) and House draw calls by **50.9%** (`409 → 201`).
+- Centroid-anchored 5×5 Mountain forest chunks + simplified conifer geometry cut Mountain primitives by **66.5%** (`2.68M → 897k`) and physics tick time by **73.8%** (`4.30 ms → 1.13 ms`).
