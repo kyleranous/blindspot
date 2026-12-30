@@ -4,10 +4,9 @@ extends RefCounted
 ## formats Markdown summaries, and resolves the Cloudflare Worker submission endpoint
 ## (no GitHub account required for alpha testers).
 
-## Set this to your deployed Cloudflare Worker URL (e.g. "https://blindspot-feedback.<you>.workers.dev/submit")
-## before exporting a public release. Can also be overridden locally via env var `BLINDSPOT_FEEDBACK_URL`
-## or `user://feedback_endpoint.txt`.
-const ENDPOINT_URL: String = ""
+## Deployed Cloudflare Worker relay URL (no GitHub account required for testers).
+## Can also be overridden locally via env var `BLINDSPOT_FEEDBACK_URL` or `user://feedback_endpoint.txt`.
+const ENDPOINT_URL: String = "https://blindspot-feedback.blindspot-kr.workers.dev/submit"
 const CLIENT_HEADER_VALUE: String = "blindspot-alpha-v1"
 const ISSUES_LIST_URL: String = "https://github.com/kyleranous/blindspot/issues"
 

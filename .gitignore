@@ -8,3 +8,6 @@
 # Compiled release builds & local SVG exports
 /builds/
 /exports/
+
+# Cloudflare Wrangler local cache
+.wrangler/
