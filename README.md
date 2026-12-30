@@ -2,8 +2,10 @@
 
 **`step_sister`** is an autonomous, scalable, and modular quadcopter platform and **Godot 4.8 digital twin simulator** engineered for GPS-denied reconnaissance, rapid indoor mapping, and edge computer vision.
 
-> **Source Design Document:**
-> - Local snapshot: [docs/modular-autonomous-quadcopter-drone-design-document.md](docs/modular-autonomous-quadcopter-drone-design-document.md)
+> **Project Planning & Design Docs:**
+> - **Roadmap, Backlog & Bug Tracker:** [GitHub Issues](https://github.com/kyleranous/blindspot/issues) · [GitHub Milestones](https://github.com/kyleranous/blindspot/milestones)
+> - **Release History:** [CHANGELOG.md](CHANGELOG.md)
+> - Local design snapshot: [docs/modular-autonomous-quadcopter-drone-design-document.md](docs/modular-autonomous-quadcopter-drone-design-document.md)
 > - Live Google Doc: [Modular Autonomous Quadcopter Drone — Design Document](https://docs.google.com/document/d/1T5V5pqeKkuIQLS-mxX8bj8m-OZQ5Yyb9yXpN1Ds1VTw/edit)
 
 ---

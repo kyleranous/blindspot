@@ -2,7 +2,7 @@ class_name AppVersion
 extends RefCounted
 ## Single source of truth for Blindspot version & GitHub Releases update endpoint.
 
-const CURRENT: String = "0.1.2a"
+const CURRENT: String = "0.1.3a"
 const GITHUB_OWNER: String = "kyleranous"
 const GITHUB_REPO: String = "blindspot"
 const RELEASES_API_URL: String = "https://api.github.com/repos/kyleranous/blindspot/releases?per_page=5"
