@@ -240,6 +240,8 @@ func _physics_process(delta: float) -> void:
 	if sensor_bus != null:
 		sensor_bus.publish_odometry({
 			"tof_alt_m": tof_altitude_m,
+			"tof_max_range_m": tof_max_range_m,
+			"has_tof": has_optical_flow_tof,
 			"vel_xz": optical_flow_vel_xz,
 			"confidence": odometry_confidence,
 			"gps_status": gps_status_text,

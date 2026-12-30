@@ -446,7 +446,12 @@ func _physics_process(delta: float) -> void:
 		if Input.is_key_pressed(KEY_R):
 			_target_alt_m = clampf(_target_alt_m + manual_vert_speed_mps * delta, -15.0, max_manual_altitude_m)
 		if Input.is_key_pressed(KEY_F):
-			var min_alt: float = navigator.get_terrain_ground_y(Vector2(global_position.x, global_position.z)) + 0.30
+			var min_alt: float = HouseBuilder.FLOOR1_Y + 0.25
+			if navigator.outdoor_terrain_mode:
+				min_alt = navigator.get_terrain_ground_y(Vector2(global_position.x, global_position.z)) + 0.30
+			elif sensor_suite != null and sensor_suite.has_optical_flow_tof and sensor_suite.tof_altitude_m < sensor_suite.tof_max_range_m - 0.15:
+				var surface_below_y: float = (global_position.y - 0.04) - sensor_suite.tof_altitude_m
+				min_alt = maxf(HouseBuilder.FLOOR1_Y + 0.25, surface_below_y + 0.24)
 			_target_alt_m = clampf(_target_alt_m - manual_vert_speed_mps * delta, min_alt, max_manual_altitude_m)
 
 		target_alt = _target_alt_m

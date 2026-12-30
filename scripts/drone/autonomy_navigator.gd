@@ -86,6 +86,9 @@ var _vision_scan_yaw_remaining: float = 0.0
 var _sensor_bus: SensorBus
 var _latest_scans_by_module: Dictionary = {} ## module_id -> RangeScanPacket Dictionary
 var _fused_module_ids: PackedStringArray = PackedStringArray()
+var _tof_alt_m: float = 0.0
+var _tof_max_range_m: float = 6.0
+var _has_tof_sensor: bool = false
 var _recon_legs: Array[Dictionary] = []
 var _recon_leg_idx: int = 0
 var _flyover_log_cooldown_s: float = 0.0
@@ -366,7 +369,15 @@ func bind_sensor_bus(bus: SensorBus) -> void:
 		_sensor_bus.range_scan_published.connect(ingest_range_scan_packet)
 	if not _sensor_bus.glass_barrier_published.is_connected(_on_bus_glass_barriers):
 		_sensor_bus.glass_barrier_published.connect(_on_bus_glass_barriers)
+	if not _sensor_bus.odometry_published.is_connected(_on_bus_odometry):
+		_sensor_bus.odometry_published.connect(_on_bus_odometry)
 	_on_sensor_registry_updated(_sensor_bus.active_modules, _sensor_bus.get_slam_modules())
+
+
+func _on_bus_odometry(packet: Dictionary) -> void:
+	_tof_alt_m = float(packet.get("tof_alt_m", _tof_alt_m))
+	_tof_max_range_m = float(packet.get("tof_max_range_m", _tof_max_range_m))
+	_has_tof_sensor = bool(packet.get("has_tof", _has_tof_sensor))
 
 
 func _on_sensor_registry_updated(_active_mods: Array[DroneModuleConfig], slam_mods: Array[DroneModuleConfig]) -> void:
@@ -830,8 +841,11 @@ func compute_autonomy_velocity(
 			}
 
 		FlightMode.LANDING:
-			var floor_surface_y: float = get_terrain_ground_y(_drone_pos_xz)
-			if drone_pos.y <= floor_surface_y + 0.18:
+			var has_tof_surface: bool = _has_tof_sensor and _tof_alt_m < (_tof_max_range_m - 0.15)
+			var fallback_ground_y: float = get_terrain_ground_y(_drone_pos_xz) if outdoor_terrain_mode else HouseBuilder.FLOOR1_Y
+			var floor_surface_y: float = ((drone_pos.y - 0.04) - _tof_alt_m) if has_tof_surface else fallback_ground_y
+			var clearance_m: float = _tof_alt_m if has_tof_surface else (drone_pos.y - floor_surface_y)
+			if clearance_m <= 0.16:
 				request_mode(FlightMode.DISARMED, "SYSTEM", active_owner_tier, "Touchdown confirmed", true)
 				return {
 					"vel_xz": Vector2.ZERO,
@@ -841,7 +855,7 @@ func compute_autonomy_velocity(
 				}
 			return {
 				"vel_xz": Vector2.ZERO,
-				"target_alt": floor_surface_y + 0.02,
+				"target_alt": maxf(floor_surface_y + 0.02, drone_pos.y - 0.90),
 				"target_yaw": drone_yaw,
 				"motors_armed": true,
 			}
