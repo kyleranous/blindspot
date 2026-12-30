@@ -791,8 +791,9 @@ func compute_autonomy_velocity(
 		if bool(active_fm.get("frontiers_dirty", false)):
 			_refresh_frontiers(active_fm)
 
-	## Track active floor from altitude (stays Floor 0 in continuous outdoor mountain terrain)
-	var detected_floor: int = 0 if outdoor_terrain_mode else (1 if drone_pos.y >= FLOOR_SPLIT_Y else 0)
+	## Track active floor from altitude (stays Floor 0 in Mountain or outdoor Neighborhood street-sweep!)
+	var lock_outdoor_floor0: bool = outdoor_terrain_mode or (recon_policy == ReconPolicy.NEIGHBORHOOD_STREET_SWEEP and current_mode == FlightMode.AUTO_RECON)
+	var detected_floor: int = 0 if lock_outdoor_floor0 else (1 if drone_pos.y >= FLOOR_SPLIT_Y else 0)
 	if detected_floor != current_floor:
 		current_floor = detected_floor
 		floor_changed.emit(current_floor)
@@ -968,16 +969,17 @@ func _build_recon_legs_for_policy() -> void:
 	_recon_leg_idx = 0
 	if recon_policy == ReconPolicy.NEIGHBORHOOD_STREET_SWEEP:
 		## Clean exit from Home Base walkout doorway -> outdoor Maple Ave & Oak Ln sweep -> re-enter Home Base
+		## All waypoints sit cleanly inside Neighborhood SLAM grid bounds (x,z in [-18..+46])
 		_recon_legs = [
-			{"name": "Exit Walkout Portal", "pos": Vector2(2.1, 8.6), "alt": 1.25, "rad": 1.1},
-			{"name": "Home Base Driveway", "pos": Vector2(2.1, 14.0), "alt": 2.4, "rad": 1.6},
-			{"name": "Maple Ave West", "pos": Vector2(-28.0, 17.5), "alt": 4.8, "rad": 2.5},
+			{"name": "Exit Walkout Portal", "pos": Vector2(2.1, 8.6), "alt": 1.25, "rad": 1.2},
+			{"name": "Home Base Driveway", "pos": Vector2(2.1, 14.0), "alt": 2.4, "rad": 1.8},
+			{"name": "Maple Ave West", "pos": Vector2(-15.0, 17.5), "alt": 4.8, "rad": 2.5},
 			{"name": "Maple / Oak Intersection", "pos": Vector2(21.5, 17.5), "alt": 4.8, "rad": 2.5},
-			{"name": "Oak Ln North Sweep", "pos": Vector2(21.5, -24.0), "alt": 4.8, "rad": 2.5},
-			{"name": "Oak Ln South Sweep", "pos": Vector2(21.5, 46.0), "alt": 4.8, "rad": 2.5},
-			{"name": "Maple Ave East Sweep", "pos": Vector2(46.0, 17.5), "alt": 4.8, "rad": 2.5},
-			{"name": "Return to Driveway", "pos": Vector2(2.1, 13.8), "alt": 2.2, "rad": 1.6},
-			{"name": "Enter Walkout Portal", "pos": Vector2(2.1, 6.8), "alt": 1.25, "rad": 1.1},
+			{"name": "Oak Ln North Sweep", "pos": Vector2(21.5, -15.5), "alt": 4.8, "rad": 2.5},
+			{"name": "Oak Ln South Sweep", "pos": Vector2(21.5, 42.0), "alt": 4.8, "rad": 2.5},
+			{"name": "Maple Ave East Sweep", "pos": Vector2(42.0, 17.5), "alt": 4.8, "rad": 2.5},
+			{"name": "Return to Driveway", "pos": Vector2(2.1, 13.8), "alt": 2.2, "rad": 1.8},
+			{"name": "Enter Walkout Portal", "pos": Vector2(2.1, 6.8), "alt": 1.25, "rad": 1.2},
 		]
 	elif recon_policy == ReconPolicy.MOUNTAIN_CORRIDOR_RECON:
 		## Wilderness search & 1 km range corridor sweep
@@ -1008,12 +1010,14 @@ func _step_corridor_recon(delta: float, drone_pos: Vector3, drone_yaw: float) ->
 		active_target_floor = 0
 		has_active_target = true
 		current_path_world.clear()
+		_path_replan_timer_s = 0.0
 		_log_audit("RECON_LEG", "AUTONOMY", "AUTONOMY", "Leg %d/%d: %s" % [_recon_leg_idx + 1, _recon_legs.size(), str(leg["name"])])
 
 	if _drone_pos_xz.distance_to(leg_pos) <= leg_rad:
 		_recon_leg_idx += 1
 		has_active_target = false
 		current_path_world.clear()
+		_path_replan_timer_s = 0.0
 		if _recon_leg_idx >= _recon_legs.size():
 			request_mode(FlightMode.RETURN_TO_ORIGIN, "AUTONOMY", active_owner_tier, "Corridor recon complete -> RTH", true)
 			return {
@@ -1022,6 +1026,12 @@ func _step_corridor_recon(delta: float, drone_pos: Vector3, drone_yaw: float) ->
 				"target_yaw": drone_yaw,
 				"motors_armed": true,
 			}
+		return {
+			"vel_xz": Vector2.ZERO,
+			"target_alt": drone_pos.y,
+			"target_yaw": drone_yaw,
+			"motors_armed": true,
+		}
 
 	var cmd: Dictionary = _step_waypoint_follow(delta, drone_pos, drone_yaw, false)
 	var leg_alt: float = float(leg.get("alt", -1.0))
@@ -1205,13 +1215,18 @@ func _step_waypoint_follow(delta: float, drone_pos: Vector3, drone_yaw: float, i
 			"motors_armed": true,
 		}
 
-	## Replan A* path only when empty or every 2.5 s
+	## Replan A* strictly on timer cooldown (NEVER spin 2400-node A* at 60 Hz if a path fails!)
 	_path_replan_timer_s -= delta
-	if current_path_world.is_empty() or _path_replan_timer_s <= 0.0:
+	if _path_replan_timer_s <= 0.0:
 		_path_replan_timer_s = 2.5
 		var ok: bool = _plan_path_to(goal, current_floor)
 		if not ok:
-			if current_mode == FlightMode.AUTO_RECON and _floor_transition_target < 0:
+			var is_outdoor_corridor: bool = (recon_policy != ReconPolicy.INDOOR_MULTI_FLOOR and current_mode == FlightMode.AUTO_RECON)
+			if is_outdoor_corridor:
+				## Outdoor Neighborhood/Mountain corridor legs: guide directly under VFH+ avoidance instead of freezing
+				current_path_world = PackedVector2Array([goal])
+				_path_replan_timer_s = 2.0
+			elif current_mode == FlightMode.AUTO_RECON and _floor_transition_target < 0:
 				(get_floor_map(current_floor)["unreachable"] as Array).append(world_to_grid(goal))
 				has_active_target = false
 				current_path_world.clear()
@@ -1224,6 +1239,7 @@ func _step_waypoint_follow(delta: float, drone_pos: Vector3, drone_yaw: float, i
 			elif not outdoor_terrain_mode and not _has_clear_lidar_los(goal):
 				## Never fly blind in a straight line through walls when A* has no path!
 				current_path_world.clear()
+				_path_replan_timer_s = 1.5
 				if _path_blocked_log_cooldown_s <= 0.0:
 					_path_blocked_log_cooldown_s = 2.5
 					_log_audit("PATH_BLOCKED", "AUTONOMY", "AUTONOMY", "No obstacle-free path to (%.1f, %.1f)" % [goal.x, goal.y])
@@ -1233,6 +1249,14 @@ func _step_waypoint_follow(delta: float, drone_pos: Vector3, drone_yaw: float, i
 					"target_yaw": drone_yaw,
 					"motors_armed": true,
 				}
+	elif current_path_world.is_empty() and not outdoor_terrain_mode and recon_policy == ReconPolicy.INDOOR_MULTI_FLOOR and not _has_clear_lidar_los(goal):
+		## Holding smoothly during A* failure backoff cooldown (zero CPU burn!)
+		return {
+			"vel_xz": Vector2.ZERO,
+			"target_alt": floor_alt,
+			"target_yaw": drone_yaw,
+			"motors_armed": true,
+		}
 
 	## Advance past passed waypoints along path
 	var wp_pop_dist: float = maxf(0.55, cell_size_m * 0.9)
@@ -1631,8 +1655,11 @@ func _plan_path_to(goal_world: Vector2, floor_idx: int) -> bool:
 	var obs_tops: PackedFloat32Array = fm["grid_obs_top_y"]
 	var clr_abv: PackedByteArray = fm["grid_clear_above"]
 	var max_fly_y: float = _get_max_flyover_y()
-	var start: Vector2i = world_to_grid(_drone_pos_xz)
-	var goal: Vector2i = world_to_grid(goal_world)
+	var raw_start: Vector2i = world_to_grid(_drone_pos_xz)
+	var raw_goal: Vector2i = world_to_grid(goal_world)
+	## Always clamp inside [1..GRID_SIZE-2] so border targets never trigger unsolvable 2400-node searches!
+	var start := Vector2i(clampi(raw_start.x, 1, GRID_SIZE - 2), clampi(raw_start.y, 1, GRID_SIZE - 2))
+	var goal := Vector2i(clampi(raw_goal.x, 1, GRID_SIZE - 2), clampi(raw_goal.y, 1, GRID_SIZE - 2))
 	if start == goal:
 		current_path_world = PackedVector2Array([goal_world])
 		last_astar_ms = float(Time.get_ticks_usec() - t0_us) * 0.001
