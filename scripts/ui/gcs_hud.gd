@@ -21,6 +21,8 @@ var _toast_timer_s: float = 0.0
 var _slam_expanded: bool = false
 var _dock_collapsed: bool = false
 var _flight_hud_visible: bool = true
+var _update_url: String = AppVersion.RELEASES_PAGE_URL
+var _has_pending_update: bool = false
 
 ## Scene-bound unique nodes
 @onready var _mode_badge: Label = %ModeBadge
@@ -35,6 +37,8 @@ var _flight_hud_visible: bool = true
 
 @onready var _update_banner: PanelContainer = %UpdateBanner
 @onready var _update_banner_label: Label = %UpdateBannerLabel
+@onready var _update_open_btn: Button = %UpdateOpenBtn
+@onready var _update_dismiss_btn: Button = %UpdateDismissBtn
 
 @onready var _env_popover: PanelContainer = %EnvPopover
 @onready var _env_house_btn: Button = %EnvHouseBtn
@@ -126,6 +130,13 @@ func _connect_ui_signals() -> void:
 	)
 	_help_close_btn.pressed.connect(func() -> void:
 		_help_toggle_btn.button_pressed = false
+	)
+	_update_open_btn.pressed.connect(func() -> void:
+		OS.shell_open(_update_url)
+	)
+	_update_dismiss_btn.pressed.connect(func() -> void:
+		_has_pending_update = false
+		_update_banner.visible = false
 	)
 
 	_env_house_btn.pressed.connect(func() -> void: _select_env_from_popover(0))
@@ -293,6 +304,7 @@ func set_flight_hud_visible(vis: bool) -> void:
 		_bay_drawer.visible = _bay_toggle_btn.button_pressed
 		_log_drawer.visible = _log_toggle_btn.button_pressed
 		_perf_panel.visible = _perf_toggle_btn.button_pressed
+		_update_banner.visible = _has_pending_update
 		_sync_drawer_controls_from_drone()
 	else:
 		_env_menu_btn.set_pressed_no_signal(false)
@@ -313,10 +325,13 @@ func _sync_drawer_controls_from_drone() -> void:
 		cb.set_pressed_no_signal(bool(_drone.enabled_module_ids.get(mod_id, false)))
 
 
-func show_update_banner(message: String) -> void:
+func show_update_banner(message: String, release_url: String = AppVersion.RELEASES_PAGE_URL) -> void:
+	_update_url = release_url
+	_has_pending_update = true
 	if _update_banner != null and _update_banner_label != null:
 		_update_banner_label.text = message
-		_update_banner.visible = true
+		if _flight_hud_visible:
+			_update_banner.visible = true
 
 
 func _select_env_from_popover(env_idx: int) -> void:

@@ -24,6 +24,7 @@ var world_node: Node3D
 var drone: QuadcopterController
 var hud: GcsHud
 var main_menu: MainMenu
+var update_checker: UpdateChecker
 var main_camera: Camera3D
 
 var camera_mode: CameraMode = CameraMode.CHASE
@@ -73,6 +74,19 @@ func _ready() -> void:
 	main_menu.profile_selected.connect(_on_menu_profile_selected)
 	main_menu.help_requested.connect(func() -> void: hud.toggle_help_overlay())
 	main_menu.quit_requested.connect(func() -> void: get_tree().quit())
+
+	update_checker = UpdateChecker.new()
+	update_checker.name = "UpdateChecker"
+	add_child(update_checker)
+	update_checker.update_available.connect(func(latest_tag: String, release_url: String, _title: String) -> void:
+		main_menu.show_update_available(latest_tag, release_url)
+		hud.show_update_banner("Blindspot %s available" % latest_tag, release_url)
+	)
+	update_checker.check_completed.connect(func(is_up_to_date: bool, _latest_tag: String, status_text: String) -> void:
+		if is_up_to_date:
+			main_menu.set_update_status_text(status_text)
+	)
+	update_checker.check_for_updates()
 
 	load_environment(SimEnvironment.HOUSE_M1)
 	_open_main_menu()

@@ -76,6 +76,9 @@ var _path_blocked_log_cooldown_s: float = 0.0
 var _frontier_refresh_accum_s: float = 0.0
 var _scan_fov_rad: float = TAU
 var _vision_scan_yaw_remaining: float = 0.0
+var _sensor_bus: SensorBus
+var _latest_scans_by_module: Dictionary = {} ## module_id -> RangeScanPacket Dictionary
+var _fused_module_ids: PackedStringArray = PackedStringArray()
 
 ## Zero-allocation A* Binary Min-Heap scratch buffers
 const GRID_CELLS: int = GRID_SIZE * GRID_SIZE
@@ -336,19 +339,59 @@ func grid_to_world(cell: Vector2i) -> Vector2:
 	)
 
 
-func ingest_lidar_scan(
-	origin_xz: Vector2,
-	yaw_rad: float,
-	angles: PackedFloat32Array,
-	ranges: PackedFloat32Array,
-	max_range_m: float,
-	scan_fov_rad: float = TAU
-) -> void:
+func bind_sensor_bus(bus: SensorBus) -> void:
+	_sensor_bus = bus
+	if not _sensor_bus.registry_updated.is_connected(_on_sensor_registry_updated):
+		_sensor_bus.registry_updated.connect(_on_sensor_registry_updated)
+	if not _sensor_bus.range_scan_published.is_connected(ingest_range_scan_packet):
+		_sensor_bus.range_scan_published.connect(ingest_range_scan_packet)
+	if not _sensor_bus.glass_barrier_published.is_connected(_on_bus_glass_barriers):
+		_sensor_bus.glass_barrier_published.connect(_on_bus_glass_barriers)
+	_on_sensor_registry_updated(_sensor_bus.active_modules, _sensor_bus.get_slam_modules())
+
+
+func _on_sensor_registry_updated(_active_mods: Array[DroneModuleConfig], slam_mods: Array[DroneModuleConfig]) -> void:
+	var valid_ids: Dictionary = {}
+	_fused_module_ids.clear()
+	for sm in slam_mods:
+		valid_ids[sm.id] = true
+		_fused_module_ids.append(sm.id)
+	for existing_id in _latest_scans_by_module.keys():
+		if not valid_ids.has(existing_id):
+			_latest_scans_by_module.erase(existing_id)
+	if _sensor_bus != null:
+		_scan_fov_rad = _sensor_bus.combined_fov_rad
+	if slam_mods.is_empty():
+		_last_lidar_angles.clear()
+		_last_lidar_ranges.clear()
+	else:
+		_rebuild_fused_vfh_rays()
+
+
+func _on_bus_glass_barriers(_module_id: String, hit_points_xz: PackedVector2Array, hit_normals_xz: PackedVector2Array) -> void:
+	register_glass_hits(hit_points_xz, hit_normals_xz)
+
+
+func ingest_range_scan_packet(packet: Dictionary) -> void:
+	## Central SLAM multi-sensor fusion entry point:
+	## Accepts canonical RangeScanPackets from ANY SLAM-capable module (Gemini 2, OAK-D, mmWave, LiDAR)
+	## and fuses them into the shared occupancy grid weighted by each module's `trust_weight`.
+	var mod_id: String = str(packet.get("module_id", "default"))
+	var origin_xz: Vector2 = packet["origin_xz"]
+	var yaw_rad: float = float(packet["yaw_rad"])
+	var angles: PackedFloat32Array = packet["angles"]
+	var ranges: PackedFloat32Array = packet["ranges"]
+	var max_range_m: float = float(packet["max_range_m"])
+	var trust_weight: float = clampf(float(packet.get("trust_weight", 1.0)), 0.25, 1.5)
+
 	_drone_pos_xz = origin_xz
 	_drone_yaw = yaw_rad
-	_last_lidar_angles = angles
-	_last_lidar_ranges = ranges
-	_scan_fov_rad = scan_fov_rad
+	_latest_scans_by_module[mod_id] = packet
+	if _sensor_bus != null:
+		_scan_fov_rad = _sensor_bus.combined_fov_rad
+	else:
+		_scan_fov_rad = float(packet.get("fov_rad", TAU))
+	_rebuild_fused_vfh_rays()
 
 	## Pause stamping 2D floor plans while mid-flight inside the sloped stairwell (indoor multi-floor only)
 	if not outdoor_terrain_mode and _drone_y > 2.2 and _drone_y < 4.0:
@@ -368,7 +411,7 @@ func ingest_lidar_scan(
 
 	var t0_us: int = Time.get_ticks_usec()
 	var start_cell: Vector2i = world_to_grid(origin_xz)
-	_mark_cell(fm, start_cell.x, start_cell.y, -0.7)
+	_mark_cell(fm, start_cell.x, start_cell.y, -0.7 * trust_weight)
 
 	for i in range(angles.size()):
 		var a: float = angles[i]
@@ -376,11 +419,66 @@ func ingest_lidar_scan(
 		var hit_obstacle: bool = r < (max_range_m - 0.15)
 		var end_pos: Vector2 = origin_xz + Vector2(-sin(a), -cos(a)) * r
 		var end_cell: Vector2i = world_to_grid(end_pos)
-		_raytrace_bresenham(fm, start_cell, end_cell, hit_obstacle)
+		_raytrace_bresenham(fm, start_cell, end_cell, hit_obstacle, trust_weight)
 
 	fm["frontiers_dirty"] = true
 	last_slam_ingest_ms = float(Time.get_ticks_usec() - t0_us) * 0.001
 	map_updated.emit()
+
+
+func _rebuild_fused_vfh_rays() -> void:
+	## Merges live polar obstacle ranges across ALL plugged-in SLAM modules into a single
+	## unified polar histogram (72 bins for 360° fusion, or direct single-sensor wedge when <360°).
+	if _latest_scans_by_module.is_empty():
+		return
+	if _latest_scans_by_module.size() == 1:
+		var only_pkt: Dictionary = _latest_scans_by_module.values()[0]
+		_last_lidar_angles = only_pkt["angles"]
+		_last_lidar_ranges = only_pkt["ranges"]
+		return
+
+	## Multi-sensor fusion: merge into a 72-bin (5°) world-angle polar array taking minimum range per bin!
+	const FUSED_BINS: int = 72
+	var bin_ranges := PackedFloat32Array()
+	var bin_angles := PackedFloat32Array()
+	bin_ranges.resize(FUSED_BINS)
+	bin_angles.resize(FUSED_BINS)
+	bin_ranges.fill(32.0)
+	for b in range(FUSED_BINS):
+		bin_angles[b] = (TAU * float(b)) / float(FUSED_BINS)
+
+	for pkt_val in _latest_scans_by_module.values():
+		var pkt: Dictionary = pkt_val
+		var p_angles: PackedFloat32Array = pkt["angles"]
+		var p_ranges: PackedFloat32Array = pkt["ranges"]
+		for i in range(p_angles.size()):
+			var a_norm: float = fposmod(p_angles[i], TAU)
+			var bi: int = clampi(int(round(a_norm / TAU * float(FUSED_BINS))) % FUSED_BINS, 0, FUSED_BINS - 1)
+			if p_ranges[i] < bin_ranges[bi]:
+				bin_ranges[bi] = p_ranges[i]
+
+	_last_lidar_angles = bin_angles
+	_last_lidar_ranges = bin_ranges
+
+
+func ingest_lidar_scan(
+	origin_xz: Vector2,
+	yaw_rad: float,
+	angles: PackedFloat32Array,
+	ranges: PackedFloat32Array,
+	max_range_m: float,
+	scan_fov_rad: float = TAU
+) -> void:
+	ingest_range_scan_packet({
+		"module_id": "legacy_direct",
+		"origin_xz": origin_xz,
+		"yaw_rad": yaw_rad,
+		"angles": angles,
+		"ranges": ranges,
+		"max_range_m": max_range_m,
+		"fov_rad": scan_fov_rad,
+		"trust_weight": 1.0,
+	})
 
 
 func report_motion_and_contact(actual_vel_xz: Vector2, contact_normal_xz: Vector2, has_contact: bool) -> void:
@@ -521,7 +619,7 @@ func _mark_cell(fm: Dictionary, gx: int, gz: int, log_delta: float) -> void:
 		states[idx] = new_state
 
 
-func _raytrace_bresenham(fm: Dictionary, p0: Vector2i, p1: Vector2i, mark_end_occupied: bool) -> void:
+func _raytrace_bresenham(fm: Dictionary, p0: Vector2i, p1: Vector2i, mark_end_occupied: bool, trust_weight: float = 1.0) -> void:
 	var states: PackedInt32Array = fm["grid_state"]
 	var x0: int = p0.x
 	var y0: int = p0.y
@@ -532,19 +630,21 @@ func _raytrace_bresenham(fm: Dictionary, p0: Vector2i, p1: Vector2i, mark_end_oc
 	var sx: int = 1 if x0 < x1 else -1
 	var sy: int = 1 if y0 < y1 else -1
 	var err: int = dx + dy
+	var occ_delta: float = 1.35 * trust_weight
+	var free_delta: float = -0.45 * trust_weight
 
 	while true:
-		## Clip LiDAR rays at confirmed sealed glass barriers so they stop painting outdoor ghost rooms!
+		## Clip sensor rays at confirmed sealed glass barriers so they stop painting outdoor ghost rooms!
 		if (x0 != p0.x or y0 != p0.y) and x0 >= 0 and x0 < GRID_SIZE and y0 >= 0 and y0 < GRID_SIZE:
 			if states[y0 * GRID_SIZE + x0] == 2:
 				break
 		if x0 == x1 and y0 == y1:
 			if mark_end_occupied:
-				_mark_cell(fm, x0, y0, 1.35)
+				_mark_cell(fm, x0, y0, occ_delta)
 			else:
-				_mark_cell(fm, x0, y0, -0.45)
+				_mark_cell(fm, x0, y0, free_delta)
 			break
-		_mark_cell(fm, x0, y0, -0.45)
+		_mark_cell(fm, x0, y0, free_delta)
 		var e2: int = 2 * err
 		if e2 >= dy:
 			err += dy

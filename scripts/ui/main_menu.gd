@@ -19,7 +19,10 @@ var _shop_module_checks: Dictionary = {}
 var _selected_env_idx: int = 0
 var _selected_profile_idx: int = 0
 var _shop_open: bool = false
+var _update_url: String = AppVersion.RELEASES_PAGE_URL
 
+@onready var _version_badge: Label = %VersionBadge
+@onready var _menu_update_btn: Button = %MenuUpdateBtn
 @onready var _left_env_card: PanelContainer = %LeftEnvCard
 @onready var _right_profile_card: PanelContainer = %RightProfileCard
 @onready var _drone_shop_panel: PanelContainer = %DroneShopPanel
@@ -46,6 +49,7 @@ var _shop_open: bool = false
 
 
 func _ready() -> void:
+	_version_badge.text = "v%s" % AppVersion.CURRENT
 	_airframe_presets = SimulatorCatalog.create_airframe_presets()
 	_profiles = SimulatorCatalog.create_drone_profiles()
 
@@ -71,6 +75,9 @@ func _connect_signals() -> void:
 	)
 	_help_btn.pressed.connect(func() -> void: help_requested.emit())
 	_quit_btn.pressed.connect(func() -> void: quit_requested.emit())
+	_menu_update_btn.pressed.connect(func() -> void:
+		OS.shell_open(_update_url)
+	)
 
 	_shop_airframe_select.item_selected.connect(func(idx: int) -> void:
 		if _drone != null and idx >= 0 and idx < _airframe_presets.size():
@@ -95,6 +102,18 @@ func bind_drone(drone: QuadcopterController) -> void:
 func sync_selected_environment(env_idx: int) -> void:
 	_selected_env_idx = clampi(env_idx, 0, 2)
 	_update_env_cards(_selected_env_idx)
+
+
+func show_update_available(latest_tag: String, release_url: String) -> void:
+	_update_url = release_url
+	if _menu_update_btn != null:
+		_menu_update_btn.text = "Update %s ↗" % latest_tag
+		_menu_update_btn.visible = true
+
+
+func set_update_status_text(status_text: String) -> void:
+	if _version_badge != null:
+		_version_badge.text = "v%s · %s" % [AppVersion.CURRENT, status_text]
 
 
 func open_menu(open_shop_directly: bool = false) -> void:

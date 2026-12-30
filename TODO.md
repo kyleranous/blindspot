@@ -15,9 +15,9 @@ Tracking active bugs uncovered during playtesting, sim-to-real onboard autonomy 
   - Remove direct references to `HouseBuilder.STAIR_X / STAIR_RUN_*` (detect stairwells & vertical transitions from sensors/SLAM instead).
   - Remove direct calls to `mountain.sample_height(x, z)` terrain oracle (use downward ToF + forward depth/LiDAR pitch rays + barometer/VIO for real terrain-following AGL!).
   - Ensure `AutonomyNavigator` consumes **only** standardized sensor packets and outputs **only** standardized flight-controller velocity/attitude/PWM setpoints.
-- [ ] **Modular Sensor Bus → Central SLAM Fusion (Self-Describing Plug-and-Play Modules):**
-  - Refactor sensor modules (`Orbbec Gemini 2`, `OAK-D Lite`, `RPLIDAR C1`, `60GHz mmWave`, `CH101 Ultrasonic`, `Flow+ToF`) so sensors **only emit canonical packets** (`RangeScan2D`, `PointCloud3D`, `Odometry`, `BarrierHint`) rather than hardcoding `if has_lidar / elif has_gemini2` logic.
-  - Flag catalog/ID-EEPROM modules with declarative capability & fusion descriptors (`slam_capable`, `module_id`, `mount_tf`, `fov`, `noise_model`, `glass_reflectivity`, `trust_weight`, and autoloadable driver/instruction manifests) so the central SLAM engine automatically knows how to fuse any combination of plugged-in sensors.
+- [x] **Modular Sensor Bus → Central SLAM Fusion (Self-Describing Plug-and-Play Modules):**
+  - Refactored [sensor_suite.gd](scripts/drone/sensor_suite.gd) into a pure data-driven hardware producer reading declarative `capabilities` & `slam_profile` manifests from [drone_module_config.gd](scripts/core/drone_module_config.gd) / [catalog.gd](resources/catalog.gd), emitting canonical `RangeScan` / `GlassBarrier` / `Odometry` packets tagged by `module_id` onto [sensor_bus.gd](scripts/core/sensor_bus.gd).
+  - Refactored [autonomy_navigator.gd](scripts/drone/autonomy_navigator.gd) into a central multi-sensor SLAM consumer subscribing to `SensorBus`, fusing all active SLAM-capable modules simultaneously by `trust_weight` (e.g., `Gemini2+mmWave` 360° + 3D RGB-D fusion into one occupancy map and unified 72-bin VFH+ histogram).
 - [ ] **Dual-Mode Autonomy & Flight Control Architecture (`Embedded` ↔ `External HIL/SITL`):**
   - Define one clean, pluggable **Sensor-In → Setpoint-Out** backend interface in Godot supporting two seamless operating modes:
     1. **Standalone Embedded Mode** *(Operator Training, Sensor Prototyping, Drone Design Mode — zero external processes)*: Runs completely inside Godot using the exact same shared Rust `autonomy_core` compiled as a GDExtension (with GDScript fallback) + built-in inertia-scaled FC physics and USB/HID ELRS controller input for operator training.
@@ -141,4 +141,4 @@ Tracking active bugs uncovered during playtesting, sim-to-real onboard autonomy 
 ## 9. Nightly Builds, Distribution & In-App Update Checker
 
 - [ ] **Automated Nightly Public Builds (GitHub Actions):** Set up headless Godot export presets (`Public Release`, excluding `res://manufacturer/*`) for Linux, Windows, and macOS published to GitHub Releases with a `version.json` manifest.
-- [ ] **In-Simulator Startup Update Check:** Lightweight `HTTPRequest` on launch (3 s timeout, offline-safe) comparing current build version against `version.json` and displaying a subtle non-blocking update banner in the HUD when a newer nightly is ready.
+- [x] **In-Simulator Startup Update Check:** Implemented [app_version.gd](scripts/core/app_version.gd) (`0.1.1a`) and [update_checker.gd](scripts/core/update_checker.gd) (`HTTPRequest` against `kyleranous/blindspot` GitHub Releases with 4 s offline-safe timeout & SemVer/alpha comparator), wired into non-blocking clickable update banners on both `MainMenu` and `GcsHud`.

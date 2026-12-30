@@ -17,6 +17,7 @@ var module_catalog: Array[DroneModuleConfig] = []
 var enabled_module_ids: Dictionary = {} ## id -> bool
 var extra_payload_g: float = 0.0
 
+var sensor_bus: SensorBus
 var sensor_suite: SensorSuite
 var navigator: AutonomyNavigator
 var sitl_bridge: SitlUdpBridge
@@ -60,20 +61,23 @@ func _ready() -> void:
 	_collision_shape.name = "BodyCollider"
 	add_child(_collision_shape)
 
+	sensor_bus = SensorBus.new()
+	sensor_bus.name = "SensorBus"
+	add_child(sensor_bus)
+
 	sensor_suite = SensorSuite.new()
 	sensor_suite.name = "SensorSuite"
 	add_child(sensor_suite)
+	sensor_suite.bind_sensor_bus(sensor_bus)
 
 	navigator = AutonomyNavigator.new()
 	navigator.name = "AutonomyNavigator"
 	add_child(navigator)
+	navigator.bind_sensor_bus(sensor_bus)
 
 	sitl_bridge = SitlUdpBridge.new()
 	sitl_bridge.name = "SitlUdpBridge"
 	add_child(sitl_bridge)
-
-	sensor_suite.lidar_scan_ready.connect(_on_lidar_scan_ready)
-	sensor_suite.glass_barriers_detected.connect(_on_glass_barriers_detected)
 
 	## Load default Phase 1 Cardboard Box-Beam preset & ID EEPROM module catalog
 	var presets: Array[AirframeConfig] = SimulatorCatalog.create_airframe_presets()
@@ -371,27 +375,6 @@ func _rebuild_airframe_meshes(active_mods: Array[DroneModuleConfig]) -> void:
 			f_mat.roughness = 0.15
 			face.material_override = f_mat
 			_visual_root.add_child(face)
-
-
-func _on_lidar_scan_ready(
-	origin_xz: Vector2,
-	yaw_rad: float,
-	angles: PackedFloat32Array,
-	ranges: PackedFloat32Array,
-	_hits: PackedVector3Array
-) -> void:
-	navigator.ingest_lidar_scan(
-		origin_xz,
-		yaw_rad,
-		angles,
-		ranges,
-		sensor_suite.get_active_range_max_m(),
-		sensor_suite.active_scan_fov_rad
-	)
-
-
-func _on_glass_barriers_detected(hit_points_xz: PackedVector2Array, hit_normals_xz: PackedVector2Array) -> void:
-	navigator.register_glass_hits(hit_points_xz, hit_normals_xz)
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:

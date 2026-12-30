@@ -178,6 +178,16 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.45, 0.94, 0.72, 1)
 text = "Blindspot update available"
 
+[node name="UpdateOpenBtn" type="Button" parent="HudRoot/UpdateBanner/UpdateBannerHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Download ↗"
+
+[node name="UpdateDismissBtn" type="Button" parent="HudRoot/UpdateBanner/UpdateBannerHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "×"
+
 [node name="BayDrawer" type="PanelContainer" parent="HudRoot"]
 unique_name_in_owner = true
 visible = false
