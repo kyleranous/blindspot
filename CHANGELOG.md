@@ -17,7 +17,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), wit
   - **Neighborhood (`NEIGHBORHOOD_STREET_SWEEP`):** 9-leg outdoor Maple Ave & Oak Ln street sweep at `4.8 m` AGL with clean Home Base walkout exit/re-entry and RTH (zero stairwell looping).
   - **Mountain 5km (`MOUNTAIN_CORRIDOR_RECON`):** Wilderness search & 1 km range corridor (`Valley Entry Overlook → Alpine Lake Basin → 500 m Beacon → 1.0 km Fire Lookout → RTH`) at `10 m` terrain-following AGL.
 
+- **Reusable House Template Resources (`.tres`) & Modular Builder:**
+  - Added [house_template_config.gd](scripts/world/house_template_config.gd) (`HouseTemplateConfig` Resource) storing parametric floor slabs, exterior walls with real window/door cutouts, interior partitions, stairwells, furniture, lighting, PBR-ready placeholder color slots, and an automatic `validate_openings()` partition-vs-window overlap auditor.
+  - Added [modular_house_instance.gd](scripts/world/modular_house_instance.gd) (`ModularHouseInstance`) building any `HouseTemplateConfig` with per-floor `MultiMeshInstance3D` batching (`vertex_color_is_srgb = true`), physical clear glass panes, MultiMesh Venetian blinds (`Open` / `Tilted` / `Closed`), floor cutaway support, and dark-mode lighting.
+  - Generated 5 validated `.tres` templates under `resources/houses/` via [house_template_library.gd](scripts/world/house_template_library.gd): `home_base_2f_basement.tres`, `ranch_1f_nobasement.tres`, `colonial_2f_nobasement.tres`, `cottage_1f_basement.tres`, and `townhouse_2f_narrow.tres` (`0` wall-window overlap issues across all 5).
+  - Refactored [neighborhood_builder.gd](scripts/world/neighborhood_builder.gd) to instantiate all 5 `.tres` house templates as live enterable homes (cutting script size from `1,200 → 397` lines and reducing Neighborhood draw calls from `254 → 179`).
+
 ### Fixed
+- **Neighborhood Auto-Recon 3 FPS Freeze on Maple Ave West ([autonomy_navigator.gd](scripts/drone/autonomy_navigator.gd)):** Clamped A\* start/goal coordinates inside the navigable SLAM interior (`[1 .. GRID_SIZE - 2]`), kept all Neighborhood street-sweep legs inside the map footprint, strictly enforced the A\* replan cooldown with outdoor VFH+ fallback, and locked `current_floor = 0` during outdoor street sweeps so climbing to `4.8 m` AGL never flips the active SLAM grid to Floor 2.
 - **Neighborhood Window/Wall Geometry Splits ([neighborhood_builder.gd](scripts/world/neighborhood_builder.gd)):** Re-centered windows in Enterable House #2 (Ranch front & rear) and Enterable House #3 (Colonial north) so no interior partition walls bisect window cutouts, and shifted Home Base's walkout doorway slightly left (`x[0.8..3.4]`) for a clean concrete pier before the East partition.
 
 ---

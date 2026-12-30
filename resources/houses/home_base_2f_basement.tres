@@ -1,0 +1,247 @@
+[gd_resource type="Resource" script_class="HouseTemplateConfig" format=3 uid="uid://bfkeef3aieosy"]
+
+[ext_resource type="Script" uid="uid://mdw1ulluoiap" path="res://scripts/world/house_template_config.gd" id="1_7t70b"]
+
+[resource]
+script = ExtResource("1_7t70b")
+id = "home_base_2f_basement"
+display_name = "Home Base (2F + Walkout Basement)"
+description = "20m x 16m two-story home with walkout basement, inductive charging dock, 14-step interior staircase, open south walkout portal, and 7 windows with Venetian blinds."
+footprint_size = Vector2(20, 16)
+num_floors = 2
+has_basement = true
+exterior_color = Color(0.78, 0.81, 0.84, 1)
+interior_wall_color = Color(0.72, 0.7, 0.65, 1)
+roof_color = Color(0.24, 0.25, 0.28, 1)
+roof_peak_height_m = 2.8
+floors = Array[Dictionary]([{
+"base_y": 0.0,
+"exterior_walls": [{
+"name": "F1_N",
+"openings": [{
+"head_y": 2.25,
+"kind": "window",
+"mullions": 0,
+"offset": 11.6,
+"sill_y": 0.9,
+"width": 1.8
+}],
+"p1": Vector2(-10, -8),
+"p2": Vector2(10, -8)
+}, {
+"name": "F1_S",
+"openings": [{
+"beacon": true,
+"head_y": 2.5,
+"kind": "door",
+"offset": 12.1,
+"sill_y": 0.0,
+"width": 2.6
+}],
+"p1": Vector2(-10, 8),
+"p2": Vector2(10, 8)
+}, {
+"name": "F1_W",
+"openings": [],
+"p1": Vector2(-10, -8),
+"p2": Vector2(-10, 8)
+}, {
+"name": "F1_E",
+"openings": [],
+"p1": Vector2(10, -8),
+"p2": Vector2(10, 8)
+}],
+"floor_index": 0,
+"furniture": [{
+"color": Color(0.62, 0.68, 0.72, 1),
+"height": 1.9,
+"name": "WaterHeater",
+"pos": Vector3(-8.6, 0.95, -6.8),
+"radius": 0.38,
+"shape": "cyl"
+}, {
+"color": Color(0.62, 0.68, 0.72, 1),
+"name": "Furnace",
+"pos": Vector3(-6.4, 0.9, -7.1),
+"shape": "box",
+"size": Vector3(1.1, 1.8, 0.85)
+}, {
+"color": Color(0.56, 0.4, 0.26, 1),
+"name": "Workbench",
+"pos": Vector3(-1.4, 0.48, 7.2),
+"shape": "box",
+"size": Vector3(2.8, 0.96, 0.85)
+}],
+"has_charging_dock": true,
+"is_basement": true,
+"lights": [Vector3(0, 2.85, 0.5)],
+"partitions": [{
+"name": "Part_N_A",
+"p1": Vector2(-10, -3),
+"p2": Vector2(-6.8, -3)
+}, {
+"name": "Part_N_B",
+"p1": Vector2(-4.8, -3),
+"p2": Vector2(1.2, -3)
+}, {
+"name": "Part_N_C",
+"p1": Vector2(3.2, -3),
+"p2": Vector2(4.2, -3)
+}, {
+"name": "Part_W_A",
+"p1": Vector2(-5, -3),
+"p2": Vector2(-5, 0.5)
+}, {
+"name": "Part_W_B",
+"p1": Vector2(-5, 2.5),
+"p2": Vector2(-5, 8)
+}, {
+"name": "Part_E_A",
+"p1": Vector2(4.2, -8),
+"p2": Vector2(4.2, -4)
+}, {
+"name": "Part_E_B",
+"p1": Vector2(4.2, -1.6),
+"p2": Vector2(4.2, 4.4)
+}, {
+"name": "Part_E_C",
+"p1": Vector2(4.2, 6.8),
+"p2": Vector2(4.2, 8)
+}],
+"slabs": [{
+"name": "F1Slab",
+"pos": Vector3(0, -0.05, 0),
+"size": Vector3(20, 0.1, 16)
+}]
+}, {
+"base_y": 3.45,
+"exterior_walls": [{
+"name": "F2_N",
+"openings": [{
+"head_y": 2.4,
+"kind": "window",
+"mullions": 1,
+"offset": 3.4,
+"sill_y": 0.9,
+"width": 2.6
+}, {
+"head_y": 2.4,
+"kind": "window",
+"mullions": 1,
+"offset": 10.6,
+"sill_y": 0.8,
+"width": 3.2
+}],
+"p1": Vector2(-10, -8),
+"p2": Vector2(10, -8)
+}, {
+"name": "F2_S",
+"openings": [{
+"head_y": 2.4,
+"kind": "window",
+"mullions": 1,
+"offset": 4.0,
+"sill_y": 0.8,
+"width": 2.8
+}, {
+"head_y": 2.4,
+"kind": "window",
+"mullions": 1,
+"offset": 11.4,
+"sill_y": 0.8,
+"width": 2.6
+}],
+"p1": Vector2(-10, 8),
+"p2": Vector2(10, 8)
+}, {
+"name": "F2_W",
+"openings": [{
+"head_y": 2.35,
+"kind": "window",
+"mullions": 0,
+"offset": 4.0,
+"sill_y": 0.9,
+"width": 2.2
+}],
+"p1": Vector2(-10, -8),
+"p2": Vector2(-10, 8)
+}, {
+"name": "F2_E",
+"openings": [{
+"head_y": 2.45,
+"kind": "window",
+"mullions": 1,
+"offset": 4.0,
+"sill_y": 0.75,
+"width": 2.6
+}],
+"p1": Vector2(10, -8),
+"p2": Vector2(10, 8)
+}],
+"floor_index": 1,
+"furniture": [{
+"color": Color(0.26, 0.46, 0.42, 1),
+"name": "F2_Sofa",
+"pos": Vector3(0.2, 3.91, -6.4),
+"shape": "box",
+"size": Vector3(2.8, 0.92, 1)
+}, {
+"color": Color(0.9, 0.91, 0.93, 1),
+"name": "F2_Island",
+"pos": Vector3(-6.8, 3.91, -4.2),
+"shape": "box",
+"size": Vector3(2.2, 0.92, 1)
+}],
+"has_charging_dock": false,
+"is_basement": false,
+"lights": [Vector3(0, 6.3, -2)],
+"partitions": [{
+"name": "F2_Part_E1",
+"p1": Vector2(4.2, -8),
+"p2": Vector2(4.2, -4.2)
+}, {
+"name": "F2_Part_E2",
+"p1": Vector2(4.2, -1.6),
+"p2": Vector2(4.2, 8)
+}, {
+"name": "F2_Part_S1",
+"p1": Vector2(-10, 1.5),
+"p2": Vector2(-6.5, 1.5)
+}, {
+"name": "F2_Part_S2",
+"p1": Vector2(-4, 1.5),
+"p2": Vector2(4.2, 1.5)
+}],
+"slabs": [{
+"name": "F2Slab_W",
+"pos": Vector3(-1.4, 3.325, 0),
+"size": Vector3(17.2, 0.25, 16)
+}, {
+"name": "F2Slab_NE",
+"pos": Vector3(8.6, 3.325, -4.3),
+"size": Vector3(2.8, 0.25, 7.4)
+}, {
+"name": "F2Slab_SE",
+"pos": Vector3(8.6, 3.325, 6.4),
+"size": Vector3(2.8, 0.25, 3.2)
+}]
+}])
+stairwells = Array[Dictionary]([{
+"bottom_landing_xz": Vector2(8.6, 6.2),
+"guardrails": [{
+"name": "F2Rail_W",
+"pos": Vector3(7.2, 3.97, 2.1),
+"size": Vector3(0.1, 1.04, 5.4)
+}, {
+"name": "F2Rail_S",
+"pos": Vector3(8.6, 3.97, 4.8),
+"size": Vector3(2.8, 1.04, 0.1)
+}],
+"name": "MainStairs",
+"run_dir": Vector3(0, 0, -1),
+"run_length_m": 4.9,
+"start_pos": Vector3(8.6, 0, 4.55),
+"top_landing_xz": Vector2(8.6, -2.2),
+"total_rise_m": 3.45,
+"width_m": 2.4
+}])

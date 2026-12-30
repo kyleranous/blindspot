@@ -1,0 +1,132 @@
+[gd_resource type="Resource" script_class="HouseTemplateConfig" format=3 uid="uid://coksspcphqaqt"]
+
+[ext_resource type="Script" uid="uid://mdw1ulluoiap" path="res://scripts/world/house_template_config.gd" id="1_mq1se"]
+
+[resource]
+script = ExtResource("1_mq1se")
+id = "ranch_1f_nobasement"
+display_name = "Suburban Ranch (1F Slab-on-Grade)"
+description = "16m x 11m single-story slab-on-grade ranch with open front and rear patio doorways, 3 interior zones, and 4 room-centered windows with Venetian blinds."
+footprint_size = Vector2(16, 11)
+exterior_color = Color(0.76, 0.82, 0.72, 1)
+interior_wall_color = Color(0.9, 0.88, 0.83, 1)
+floor_color = Color(0.68, 0.55, 0.4, 1)
+roof_color = Color(0.32, 0.28, 0.26, 1)
+roof_peak_height_m = 2.2
+floors = Array[Dictionary]([{
+"base_y": 0.0,
+"exterior_walls": [{
+"name": "Wall_N",
+"openings": [{
+"head_y": 2.35,
+"kind": "window",
+"mullions": 1,
+"offset": 2.4,
+"sill_y": 0.85,
+"width": 2.2
+}, {
+"beacon": true,
+"head_y": 2.44,
+"kind": "door",
+"offset": 8.0,
+"sill_y": 0.0,
+"width": 2.2
+}, {
+"head_y": 2.35,
+"kind": "window",
+"mullions": 1,
+"offset": 13.7,
+"sill_y": 0.85,
+"width": 2.2
+}],
+"p1": Vector2(-8, -5.5),
+"p2": Vector2(8, -5.5)
+}, {
+"name": "Wall_S",
+"openings": [{
+"head_y": 2.35,
+"kind": "window",
+"mullions": 1,
+"offset": 2.4,
+"sill_y": 0.85,
+"width": 2.2
+}, {
+"head_y": 2.35,
+"kind": "window",
+"mullions": 1,
+"offset": 8.0,
+"sill_y": 0.85,
+"width": 2.6
+}, {
+"beacon": true,
+"head_y": 2.44,
+"kind": "door",
+"offset": 12.3,
+"sill_y": 0.0,
+"width": 2.2
+}],
+"p1": Vector2(-8, 5.5),
+"p2": Vector2(8, 5.5)
+}, {
+"name": "Wall_W",
+"openings": [],
+"p1": Vector2(-8, -5.5),
+"p2": Vector2(-8, 5.5)
+}, {
+"name": "Wall_E",
+"openings": [],
+"p1": Vector2(8, -5.5),
+"p2": Vector2(8, 5.5)
+}],
+"floor_index": 0,
+"furniture": [{
+"color": Color(0.32, 0.44, 0.56, 1),
+"name": "Sofa",
+"pos": Vector3(0, 0.45, 2.3),
+"shape": "box",
+"size": Vector3(2.6, 0.9, 0.95)
+}, {
+"color": Color(0.92, 0.92, 0.93, 1),
+"name": "KitchenIsland",
+"pos": Vector3(5.8, 0.46, -1),
+"shape": "box",
+"size": Vector3(2, 0.92, 0.95)
+}, {
+"color": Color(0.58, 0.38, 0.36, 1),
+"name": "Bed",
+"pos": Vector3(-6.1, 0.35, 3.1),
+"shape": "box",
+"size": Vector3(2, 0.7, 2.3)
+}, {
+"color": Color(0.46, 0.32, 0.2, 1),
+"name": "Desk",
+"pos": Vector3(-6.8, 0.4, -3.3),
+"shape": "box",
+"size": Vector3(1.6, 0.8, 0.85)
+}],
+"has_charging_dock": false,
+"is_basement": false,
+"lights": [Vector3(0, 2.85, 0)],
+"partitions": [{
+"name": "Part_W1",
+"p1": Vector2(-3.2, -5.5),
+"p2": Vector2(-3.2, -1.1)
+}, {
+"name": "Part_W2",
+"p1": Vector2(-3.2, 1.1),
+"p2": Vector2(-3.2, 5.5)
+}, {
+"name": "Part_E1",
+"p1": Vector2(3.4, -5.5),
+"p2": Vector2(3.4, -1.3)
+}, {
+"name": "Part_E2",
+"p1": Vector2(3.4, 1.1),
+"p2": Vector2(3.4, 3)
+}],
+"slabs": [{
+"name": "FloorSlab",
+"pos": Vector3(0, -0.05, 0),
+"size": Vector3(16, 0.1, 11)
+}]
+}])

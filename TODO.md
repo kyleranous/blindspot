@@ -141,6 +141,7 @@ Tracking active bugs uncovered during playtesting, sim-to-real onboard autonomy 
 ## 8. Worlds, Building Geometry Polish & Visual Realism
 
 - [x] **House & Neighborhood Geometry Cleanup:** Fixed all interior partition walls intersecting/splitting exterior window cutouts and doorway jambs in [neighborhood_builder.gd](file:///home/kyle/step-sister/scripts/world/neighborhood_builder.gd) (Ranch front/rear windows, Colonial north wall, and Home Base walkout doorway pier).
+- [x] **Reusable House Template Resources (`.tres`):** Added `HouseTemplateConfig` (with `validate_openings()`), `ModularHouseInstance` (per-floor MultiMesh batching), `HouseTemplateLibrary`, and 5 validated `.tres` residential templates under `resources/houses/` (`home_base_2f_basement`, `ranch_1f_nobasement`, `colonial_2f_nobasement`, `cottage_1f_basement`, `townhouse_2f_narrow`), all live and enterable in Neighborhood (`179` draw calls).
 - [ ] **Realistic PBR Textures (Later Pass):** Upgrade flat vertex-colored surfaces to realistic PBR materials (siding, drywall, asphalt, wood, grass, pine bark) grouped by material family / texture atlas to preserve low draw calls.
 
 ---

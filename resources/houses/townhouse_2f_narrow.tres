@@ -1,0 +1,206 @@
+[gd_resource type="Resource" script_class="HouseTemplateConfig" format=3 uid="uid://cnjmrjee1yfbl"]
+
+[ext_resource type="Script" uid="uid://mdw1ulluoiap" path="res://scripts/world/house_template_config.gd" id="1_2xd8p"]
+
+[resource]
+script = ExtResource("1_2xd8p")
+id = "townhouse_2f_narrow"
+display_name = "Urban Townhouse (2F Narrow)"
+description = "9m x 14m narrow urban rowhouse with front/rear open doorways, side-wall staircase, tight CQB sightlines, and 6 windows with Venetian blinds."
+footprint_size = Vector2(9, 14)
+num_floors = 2
+exterior_color = Color(0.62, 0.42, 0.38, 1)
+interior_wall_color = Color(0.88, 0.86, 0.83, 1)
+floor_color = Color(0.6, 0.46, 0.32, 1)
+roof_color = Color(0.2, 0.21, 0.24, 1)
+roof_peak_height_m = 2.1
+ridge_along_x = false
+roof_overhang_m = 0.3
+floors = Array[Dictionary]([{
+"base_y": 0.0,
+"exterior_walls": [{
+"name": "F1_S",
+"openings": [{
+"beacon": true,
+"head_y": 2.44,
+"kind": "door",
+"offset": 2.5,
+"sill_y": 0.0,
+"width": 2.0
+}, {
+"head_y": 2.35,
+"kind": "window",
+"mullions": 1,
+"offset": 6.4,
+"sill_y": 0.85,
+"width": 2.2
+}],
+"p1": Vector2(-4.5, 7),
+"p2": Vector2(4.5, 7)
+}, {
+"name": "F1_N",
+"openings": [{
+"head_y": 2.35,
+"kind": "window",
+"mullions": 1,
+"offset": 2.6,
+"sill_y": 0.85,
+"width": 2.2
+}, {
+"beacon": true,
+"head_y": 2.44,
+"kind": "door",
+"offset": 6.5,
+"sill_y": 0.0,
+"width": 2.0
+}],
+"p1": Vector2(-4.5, -7),
+"p2": Vector2(4.5, -7)
+}, {
+"name": "F1_W",
+"openings": [],
+"p1": Vector2(-4.5, -7),
+"p2": Vector2(-4.5, 7)
+}, {
+"name": "F1_E",
+"openings": [],
+"p1": Vector2(4.5, -7),
+"p2": Vector2(4.5, 7)
+}],
+"floor_index": 0,
+"furniture": [{
+"color": Color(0.28, 0.36, 0.48, 1),
+"name": "ParlorSofa",
+"pos": Vector3(-2, 0.45, 3.6),
+"shape": "box",
+"size": Vector3(2.4, 0.9, 0.95)
+}, {
+"color": Color(0.46, 0.32, 0.2, 1),
+"name": "DiningTable",
+"pos": Vector3(-1.6, 0.4, -3.5),
+"shape": "box",
+"size": Vector3(1.8, 0.8, 1.1)
+}],
+"has_charging_dock": false,
+"is_basement": false,
+"lights": [Vector3(-0.5, 2.85, 0)],
+"partitions": [{
+"name": "F1_Mid_A",
+"p1": Vector2(-4.5, 0),
+"p2": Vector2(-1.6, 0)
+}, {
+"name": "F1_Mid_B",
+"p1": Vector2(1.2, 0),
+"p2": Vector2(2.1, 0)
+}],
+"slabs": [{
+"name": "F1Slab",
+"pos": Vector3(0, -0.05, 0),
+"size": Vector3(9, 0.1, 14)
+}]
+}, {
+"base_y": 3.45,
+"exterior_walls": [{
+"name": "F2_S",
+"openings": [{
+"head_y": 2.35,
+"kind": "window",
+"mullions": 1,
+"offset": 2.5,
+"sill_y": 0.85,
+"width": 2.0
+}, {
+"head_y": 2.35,
+"kind": "window",
+"mullions": 1,
+"offset": 6.5,
+"sill_y": 0.85,
+"width": 2.0
+}],
+"p1": Vector2(-4.5, 7),
+"p2": Vector2(4.5, 7)
+}, {
+"name": "F2_N",
+"openings": [{
+"head_y": 2.35,
+"kind": "window",
+"mullions": 1,
+"offset": 2.5,
+"sill_y": 0.85,
+"width": 2.0
+}, {
+"head_y": 2.35,
+"kind": "window",
+"mullions": 1,
+"offset": 6.5,
+"sill_y": 0.85,
+"width": 2.0
+}],
+"p1": Vector2(-4.5, -7),
+"p2": Vector2(4.5, -7)
+}, {
+"name": "F2_W",
+"openings": [],
+"p1": Vector2(-4.5, -7),
+"p2": Vector2(-4.5, 7)
+}, {
+"name": "F2_E",
+"openings": [],
+"p1": Vector2(4.5, -7),
+"p2": Vector2(4.5, 7)
+}],
+"floor_index": 1,
+"furniture": [{
+"color": Color(0.4, 0.44, 0.58, 1),
+"name": "FrontBed",
+"pos": Vector3(-2.2, 3.8, 4.4),
+"shape": "box",
+"size": Vector3(2, 0.7, 2.1)
+}, {
+"color": Color(0.52, 0.4, 0.38, 1),
+"name": "RearBed",
+"pos": Vector3(-2.2, 3.8, -4.4),
+"shape": "box",
+"size": Vector3(2, 0.7, 2.1)
+}],
+"has_charging_dock": false,
+"is_basement": false,
+"lights": [Vector3(-0.5, 6.3, 0)],
+"partitions": [{
+"name": "F2_Mid",
+"p1": Vector2(-4.5, 0.5),
+"p2": Vector2(-0.8, 0.5)
+}],
+"slabs": [{
+"name": "F2Slab_W",
+"pos": Vector3(-1.15, 3.325, 0),
+"size": Vector3(6.7, 0.25, 14)
+}, {
+"name": "F2Slab_NE",
+"pos": Vector3(3.35, 3.325, -4.8),
+"size": Vector3(2.3, 0.25, 4.4)
+}, {
+"name": "F2Slab_SE",
+"pos": Vector3(3.35, 3.325, 4.8),
+"size": Vector3(2.3, 0.25, 4.4)
+}]
+}])
+stairwells = Array[Dictionary]([{
+"bottom_landing_xz": Vector2(3.3, 4.2),
+"guardrails": [{
+"name": "TH_Rail_W",
+"pos": Vector3(2.2, 3.97, 0),
+"size": Vector3(0.1, 1.04, 5.2)
+}, {
+"name": "TH_Rail_S",
+"pos": Vector3(3.35, 3.97, 2.6),
+"size": Vector3(2.3, 1.04, 0.1)
+}],
+"name": "TownhouseStairs",
+"run_dir": Vector3(0, 0, -1),
+"run_length_m": 4.8,
+"start_pos": Vector3(3.3, 0, 2.4),
+"top_landing_xz": Vector2(3.3, -4.2),
+"total_rise_m": 3.45,
+"width_m": 2.0
+}])
