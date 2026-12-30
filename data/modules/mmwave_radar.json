@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "sort_order": 30,
+  "id": "mmwave_radar",
+  "display_name": "60GHz mmWave Radar Array (360\u00b0)",
+  "module_type": "mmwave_radar",
+  "protocol": "spi_uart",
+  "eeprom_address": "0x59",
+  "mass_g": 38.0,
+  "power_draw_w": 1.8,
+  "enabled_by_default": false,
+  "calibration_offset": [
+    0.0,
+    0.054,
+    0.0
+  ],
+  "calibration_rotation_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "visual_size": [
+    0.05,
+    0.016,
+    0.05
+  ],
+  "visual_color": [
+    1.0,
+    0.56,
+    0.14
+  ],
+  "capabilities": [
+    "slam_range",
+    "glass_reflector",
+    "all_weather_rf"
+  ],
+  "slam_profile": {
+    "sensor_kind": "mmwave_rf",
+    "short_label": "mmWave",
+    "priority": 85,
+    "fov_deg": 360.0,
+    "vfov_slices_deg": [
+      0.0
+    ],
+    "ray_count": 48,
+    "min_range_m": 0.08,
+    "max_range_m": 14.0,
+    "noise_base_m": 0.045,
+    "noise_quad_m": 0.0,
+    "trust_weight": 0.72,
+    "glass_mode": "rf_reflect",
+    "glass_cos_min": 0.35,
+    "dark_capable": true,
+    "multipath_prob": 0.025,
+    "ray_style": "mmwave",
+    "mount_height_m": 0.058,
+    "mount_fwd_m": 0.0
+  },
+  "driver_profile": {
+    "freq_ghz": 60.0,
+    "azimuth_beams": 48,
+    "noise_std_m": 0.045,
+    "max_range_m": 14.0,
+    "detects_glass": true,
+    "ros2_node": "ti_mmwave_rospkg",
+    "topic": "/scan"
+  }
+}

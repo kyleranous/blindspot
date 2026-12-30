@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "sort_order": 20,
+  "id": "prop_5x43_3b",
+  "display_name": "5.0x4.3 3-Blade Recon Standard",
+  "diameter_in": 5.0,
+  "diameter_mm": 127.0,
+  "pitch_in": 4.3,
+  "blade_count": 3,
+  "chord_mm": 14.5,
+  "mass_g": 4.2,
+  "ct": 0.095,
+  "cq": 0.0085,
+  "ducted": false,
+  "max_rpm": 28000.0,
+  "notes": "Baseline 5-inch tri-blade prop for Phase 1 & Phase 2 frames."
+}

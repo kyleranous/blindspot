@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "sort_order": 30,
+  "id": "rf_allweather_mmwave",
+  "name": "All-Weather RF 5\" (60GHz mmWave)",
+  "subtitle": "PETG + Carbon 5\" \u00b7 360\u00b0 Glass-Capable Radar \u00b7 No Moving Parts",
+  "airframe_id": "carbon_tube_5in",
+  "extra_payload_g": 0.0,
+  "modules": [
+    "mmwave_radar",
+    "depth_cam",
+    "optical_flow_tof",
+    "rc_elrs",
+    "spotlight_ir",
+    "gps_rtk",
+    "wireless_charger_dock"
+  ]
+}

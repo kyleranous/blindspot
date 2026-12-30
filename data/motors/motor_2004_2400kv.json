@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "sort_order": 10,
+  "id": "motor_2004_2400kv",
+  "display_name": "2004 2400KV Ultra-Light (3\"-4\")",
+  "stator_size": "2004",
+  "kv": 2400.0,
+  "mass_g": 16.5,
+  "internal_resistance_ohm": 0.135,
+  "max_current_a": 20.0,
+  "voltage_min_s": 3,
+  "voltage_max_s": 4,
+  "max_thrust_g": 540.0,
+  "hover_efficiency_g_per_w": 6.8,
+  "thrust_curve": [
+    {
+      "throttle": 0.25,
+      "thrust_g": 95.0,
+      "power_w": 13.0
+    },
+    {
+      "throttle": 0.5,
+      "thrust_g": 230.0,
+      "power_w": 36.0
+    },
+    {
+      "throttle": 0.75,
+      "thrust_g": 385.0,
+      "power_w": 84.0
+    },
+    {
+      "throttle": 1.0,
+      "thrust_g": 540.0,
+      "power_w": 175.0
+    }
+  ],
+  "notes": "Low-mass indoor micro/sub-500g recon motor."
+}

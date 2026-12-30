@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "sort_order": 70,
+  "id": "rc_elrs",
+  "display_name": "ExpressLRS 2.4GHz Safety RX",
+  "module_type": "rc_elrs",
+  "protocol": "crsf",
+  "eeprom_address": "0x53",
+  "mass_g": 4.0,
+  "power_draw_w": 0.3,
+  "enabled_by_default": true,
+  "calibration_offset": [
+    0.0,
+    0.025,
+    0.058
+  ],
+  "calibration_rotation_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "visual_size": [
+    0.022,
+    0.008,
+    0.016
+  ],
+  "visual_color": [
+    0.95,
+    0.32,
+    0.28
+  ],
+  "capabilities": [
+    "safety_rc"
+  ],
+  "slam_profile": {},
+  "driver_profile": {
+    "tier": 0,
+    "failsafe": "HARD_KILL_SWITCH"
+  }
+}

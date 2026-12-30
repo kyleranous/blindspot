@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "sort_order": 50,
+  "id": "optical_flow_tof",
+  "display_name": "Matek 3901-L0X Flow + ToF",
+  "module_type": "optical_flow_tof",
+  "protocol": "uart_ubx",
+  "eeprom_address": "0x52",
+  "mass_g": 6.0,
+  "power_draw_w": 0.4,
+  "enabled_by_default": true,
+  "calibration_offset": [
+    0.0,
+    -0.036,
+    0.0
+  ],
+  "calibration_rotation_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "visual_size": [
+    0.028,
+    0.01,
+    0.028
+  ],
+  "visual_color": [
+    0.3,
+    0.88,
+    0.48
+  ],
+  "capabilities": [
+    "odometry_flow",
+    "altimeter_tof"
+  ],
+  "slam_profile": {},
+  "driver_profile": {
+    "baud": 115200,
+    "topic": "/flow/velocity",
+    "range_topic": "/tof/range"
+  }
+}

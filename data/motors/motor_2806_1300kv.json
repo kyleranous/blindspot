@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "sort_order": 40,
+  "id": "motor_2806_1300kv",
+  "display_name": "2806.5 1300KV Endurance Lifter (7\"-8\")",
+  "stator_size": "2806.5",
+  "kv": 1300.0,
+  "mass_g": 58.0,
+  "internal_resistance_ohm": 0.055,
+  "max_current_a": 46.0,
+  "voltage_min_s": 4,
+  "voltage_max_s": 6,
+  "max_thrust_g": 1650.0,
+  "hover_efficiency_g_per_w": 8.4,
+  "thrust_curve": [
+    {
+      "throttle": 0.25,
+      "thrust_g": 295.0,
+      "power_w": 32.0
+    },
+    {
+      "throttle": 0.5,
+      "thrust_g": 710.0,
+      "power_w": 88.0
+    },
+    {
+      "throttle": 0.75,
+      "thrust_g": 1190.0,
+      "power_w": 215.0
+    },
+    {
+      "throttle": 1.0,
+      "thrust_g": 1650.0,
+      "power_w": 420.0
+    }
+  ],
+  "notes": "Phase 2b Class-C 7-inch long-range mountain/payload motor."
+}

@@ -3,7 +3,11 @@ extends Resource
 ## Virtual ID EEPROM descriptor for plug-and-play payload bay modules.
 ## Carries declarative capabilities and SLAM fusion profiles so sensors only emit data
 ## and the central SLAM engine automatically knows how to weight and fuse any module by ID.
+## Serializes cleanly to/from versioned JSON in `res://data/modules/` and `user://custom/modules/`.
 
+const SCHEMA_VERSION: int = 1
+
+@export var schema_version: int = SCHEMA_VERSION
 @export var id: String = ""
 @export var display_name: String = ""
 @export var module_type: String = "" ## rgbd_slam_cam, lidar_360, mmwave_radar, depth_cam, optical_flow_tof, etc.
@@ -19,6 +23,9 @@ extends Resource
 @export var visual_color: Color = Color(0.2, 0.7, 0.9)
 @export var enabled_by_default: bool = true
 @export var eeprom_address: String = "0x50"
+@export var sort_order: int = 100
+@export var is_custom: bool = false
+@export var source_path: String = ""
 
 
 func has_capability(cap: String) -> bool:
@@ -48,3 +55,64 @@ func to_eeprom_manifest() -> Dictionary:
 		},
 		"driver_profile": driver_profile.duplicate(true),
 	}
+
+
+func to_dict() -> Dictionary:
+	return {
+		"schema_version": schema_version,
+		"id": id,
+		"display_name": display_name,
+		"module_type": module_type,
+		"protocol": protocol,
+		"eeprom_address": eeprom_address,
+		"sort_order": sort_order,
+		"mass_g": mass_g,
+		"power_draw_w": power_draw_w,
+		"enabled_by_default": enabled_by_default,
+		"calibration_offset": [calibration_offset.x, calibration_offset.y, calibration_offset.z],
+		"calibration_rotation_deg": [calibration_rotation_deg.x, calibration_rotation_deg.y, calibration_rotation_deg.z],
+		"visual_size": [visual_size.x, visual_size.y, visual_size.z],
+		"visual_color": [visual_color.r, visual_color.g, visual_color.b],
+		"capabilities": Array(capabilities),
+		"slam_profile": slam_profile.duplicate(true),
+		"driver_profile": driver_profile.duplicate(true),
+	}
+
+
+static func from_dict(d: Dictionary, p_source_path: String = "", p_is_custom: bool = false) -> DroneModuleConfig:
+	var m := DroneModuleConfig.new()
+	m.schema_version = int(d.get("schema_version", SCHEMA_VERSION))
+	m.id = str(d.get("id", "")).strip_edges()
+	m.display_name = str(d.get("display_name", m.id))
+	m.module_type = str(d.get("module_type", m.id))
+	m.protocol = str(d.get("protocol", "uart_ubx"))
+	m.eeprom_address = str(d.get("eeprom_address", "0x50"))
+	m.sort_order = int(d.get("sort_order", 100))
+	m.is_custom = p_is_custom
+	m.source_path = p_source_path
+	m.mass_g = float(d.get("mass_g", 0.0))
+	m.power_draw_w = float(d.get("power_draw_w", 0.0))
+	m.enabled_by_default = bool(d.get("enabled_by_default", true))
+	m.calibration_offset = _parse_vec3(d.get("calibration_offset", [0.0, 0.0, 0.0]), Vector3.ZERO)
+	m.calibration_rotation_deg = _parse_vec3(d.get("calibration_rotation_deg", [0.0, 0.0, 0.0]), Vector3.ZERO)
+	m.visual_size = _parse_vec3(d.get("visual_size", [0.04, 0.025, 0.04]), Vector3(0.04, 0.025, 0.04))
+	var vc: Variant = d.get("visual_color", [0.2, 0.7, 0.9])
+	if vc is Array and (vc as Array).size() >= 3:
+		m.visual_color = Color(float(vc[0]), float(vc[1]), float(vc[2]))
+	var caps: PackedStringArray = PackedStringArray()
+	var raw_caps: Variant = d.get("capabilities", [])
+	if raw_caps is Array:
+		for c in raw_caps:
+			caps.append(str(c))
+	m.capabilities = caps
+	var sp: Variant = d.get("slam_profile", {})
+	m.slam_profile = (sp as Dictionary).duplicate(true) if sp is Dictionary else {}
+	var dp: Variant = d.get("driver_profile", {})
+	m.driver_profile = (dp as Dictionary).duplicate(true) if dp is Dictionary else {}
+	return m
+
+
+static func _parse_vec3(v: Variant, fallback: Vector3) -> Vector3:
+	if v is Array and (v as Array).size() >= 3:
+		return Vector3(float(v[0]), float(v[1]), float(v[2]))
+	return fallback

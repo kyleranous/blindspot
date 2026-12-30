@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "sort_order": 10,
+  "id": "vision_recon_gemini2",
+  "name": "Vision Recon 5\" (Orbbec Gemini 2)",
+  "subtitle": "Cardboard Box-Beam \u00b7 91\u00b0 Active-IR RGB-D + IMU \u00b7 Dark-Ready",
+  "airframe_id": "cardboard_box_5in",
+  "extra_payload_g": 0.0,
+  "modules": [
+    "orbbec_gemini2",
+    "optical_flow_tof",
+    "ultrasonic_glass",
+    "rc_elrs",
+    "spotlight_ir",
+    "wireless_charger_dock"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "sort_order": 50,
+  "id": "prop_10x45_2b_lift",
+  "display_name": "10.0x4.5 2-Blade Heavy Utility",
+  "diameter_in": 10.0,
+  "diameter_mm": 254.0,
+  "pitch_in": 4.5,
+  "blade_count": 2,
+  "chord_mm": 24.0,
+  "mass_g": 14.5,
+  "ct": 0.088,
+  "cq": 0.0074,
+  "ducted": false,
+  "max_rpm": 14000.0,
+  "notes": "High-efficiency slow-fly heavy-lift utility prop."
+}

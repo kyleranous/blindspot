@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "sort_order": 20,
+  "id": "motor_2207_1950kv",
+  "display_name": "2207 1950KV Standard 5\" (4S)",
+  "stator_size": "2207",
+  "kv": 1950.0,
+  "mass_g": 34.0,
+  "internal_resistance_ohm": 0.068,
+  "max_current_a": 38.0,
+  "voltage_min_s": 4,
+  "voltage_max_s": 6,
+  "max_thrust_g": 950.0,
+  "hover_efficiency_g_per_w": 6.2,
+  "thrust_curve": [
+    {
+      "throttle": 0.25,
+      "thrust_g": 170.0,
+      "power_w": 24.0
+    },
+    {
+      "throttle": 0.5,
+      "thrust_g": 410.0,
+      "power_w": 68.0
+    },
+    {
+      "throttle": 0.75,
+      "thrust_g": 685.0,
+      "power_w": 155.0
+    },
+    {
+      "throttle": 1.0,
+      "thrust_g": 950.0,
+      "power_w": 310.0
+    }
+  ],
+  "notes": "Phase 1 Cardboard Box-Beam baseline 5-inch motor."
+}

@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "sort_order": 110,
+  "id": "fiber_tether",
+  "display_name": "Fiber-Optic Tether Transceiver",
+  "module_type": "fiber_tether",
+  "protocol": "ethernet_udp",
+  "eeprom_address": "0x57",
+  "mass_g": 85.0,
+  "power_draw_w": 2.8,
+  "enabled_by_default": false,
+  "calibration_offset": [
+    0.0,
+    -0.01,
+    0.066
+  ],
+  "calibration_rotation_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "visual_size": [
+    0.045,
+    0.028,
+    0.032
+  ],
+  "visual_color": [
+    0.92,
+    0.28,
+    0.72
+  ],
+  "capabilities": [
+    "rf_tether"
+  ],
+  "slam_profile": {},
+  "driver_profile": {
+    "rf_silent": true,
+    "bandwidth_gbps": 1.0
+  }
+}

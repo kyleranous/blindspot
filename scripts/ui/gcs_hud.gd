@@ -236,6 +236,7 @@ func bind_drone(drone: QuadcopterController) -> void:
 	_slam_view.target_clicked.connect(_on_slam_target_clicked)
 	_drone.telemetry_updated.connect(_on_telemetry_updated)
 	_drone.configuration_changed.connect(_on_configuration_changed)
+	_drone.hardware_catalog_reloaded.connect(_on_hardware_catalog_reloaded)
 	_drone.navigator.audit_event_logged.connect(_on_audit_event)
 	_drone.navigator.floor_changed.connect(_on_drone_floor_changed)
 
@@ -459,6 +460,16 @@ func _on_export_svg_pressed() -> void:
 		_export_status_lbl.text = "Exported 1:1 mm SVG -> %s" % out_path
 	else:
 		_export_status_lbl.text = "SVG export failed (err %d)" % err
+
+
+func _on_hardware_catalog_reloaded(_summary: Dictionary) -> void:
+	_airframe_presets = SimulatorCatalog.create_airframe_presets()
+	_airframe_select.clear()
+	for af in _airframe_presets:
+		var lbl: String = "%s [Custom]" % af.display_name if af.is_custom else af.display_name
+		_airframe_select.add_item(lbl)
+	_populate_module_checkboxes()
+	_sync_drawer_controls_from_drone()
 
 
 func _on_configuration_changed(trade_study: Dictionary, _active_mods: Array[DroneModuleConfig]) -> void:

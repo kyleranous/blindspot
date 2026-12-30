@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "sort_order": 20,
+  "id": "lidar_360",
+  "display_name": "RPLIDAR C1 (360\u00b0 2D LiDAR)",
+  "module_type": "lidar_360",
+  "protocol": "uart_ubx",
+  "eeprom_address": "0x50",
+  "mass_g": 110.0,
+  "power_draw_w": 2.5,
+  "enabled_by_default": false,
+  "calibration_offset": [
+    0.0,
+    0.068,
+    0.0
+  ],
+  "calibration_rotation_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "visual_size": [
+    0.056,
+    0.038,
+    0.056
+  ],
+  "visual_color": [
+    0.15,
+    0.78,
+    0.92
+  ],
+  "capabilities": [
+    "slam_range"
+  ],
+  "slam_profile": {
+    "sensor_kind": "lidar_2d",
+    "short_label": "LiDAR",
+    "priority": 100,
+    "fov_deg": 360.0,
+    "vfov_slices_deg": [
+      0.0
+    ],
+    "ray_count": 72,
+    "min_range_m": 0.08,
+    "max_range_m": 32.0,
+    "noise_base_m": 0.015,
+    "noise_quad_m": 0.0,
+    "trust_weight": 1.0,
+    "glass_mode": "specular",
+    "glass_cos_min": 0.97,
+    "dark_capable": true,
+    "ray_style": "lidar",
+    "mount_height_m": 0.075,
+    "mount_fwd_m": 0.0
+  },
+  "driver_profile": {
+    "baud": 460800,
+    "ros2_node": "rplidar_composition",
+    "topic": "/scan"
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "sort_order": 40,
+  "id": "depth_cam",
+  "display_name": "OAK-D Lite (73\u00b0 Passive Stereo RGB-D)",
+  "module_type": "depth_cam",
+  "protocol": "usb_cdc",
+  "eeprom_address": "0x51",
+  "mass_g": 61.0,
+  "power_draw_w": 3.5,
+  "enabled_by_default": false,
+  "calibration_offset": [
+    0.0,
+    0.012,
+    -0.072
+  ],
+  "calibration_rotation_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "visual_size": [
+    0.078,
+    0.024,
+    0.022
+  ],
+  "visual_color": [
+    0.22,
+    0.55,
+    0.95
+  ],
+  "capabilities": [
+    "slam_range",
+    "rgb_cam",
+    "depth_cam"
+  ],
+  "slam_profile": {
+    "sensor_kind": "rgbd_3d",
+    "short_label": "OAK-D",
+    "priority": 80,
+    "fov_deg": 73.0,
+    "vfov_slices_deg": [
+      -12.0,
+      0.0,
+      22.0
+    ],
+    "ray_count": 31,
+    "min_range_m": 0.3,
+    "max_range_m": 7.5,
+    "noise_base_m": 0.008,
+    "noise_quad_m": 0.0038,
+    "trust_weight": 0.78,
+    "glass_mode": "transparent",
+    "glass_cos_min": 1.0,
+    "dark_capable": false,
+    "dark_max_range_m": 3.5,
+    "dark_dropout_prob": 0.35,
+    "rgb_vfov_deg": 54.0,
+    "depth_vfov_deg": 58.0,
+    "ray_style": "oakd",
+    "mount_height_m": 0.015,
+    "mount_fwd_m": 0.08
+  },
+  "driver_profile": {
+    "hfov_deg": 73.0,
+    "vfov_deg": 58.0,
+    "range_min_m": 0.3,
+    "range_max_m": 7.5,
+    "active_ir_projector": false,
+    "imu_6dof": false,
+    "ros2_node": "depthai_ros_driver",
+    "rgb_topic": "/camera/rgb",
+    "depth_topic": "/camera/depth",
+    "scan_topic": "/scan"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "sort_order": 40,
+  "id": "endurance_lifter_7in",
+  "name": "Endurance Lifter 7\" (LiDAR + GPS)",
+  "subtitle": "Carbon Class-C 7\" \u00b7 RPLIDAR C1 + Gemini 2 + RTK \u00b7 Mountain 5km",
+  "airframe_id": "carbon_lifter_7in",
+  "extra_payload_g": 0.0,
+  "modules": [
+    "lidar_360",
+    "orbbec_gemini2",
+    "optical_flow_tof",
+    "ultrasonic_glass",
+    "rc_elrs",
+    "spotlight_ir",
+    "gps_rtk",
+    "wireless_charger_dock"
+  ]
+}

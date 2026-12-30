@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "sort_order": 10,
+  "id": "orbbec_gemini2",
+  "display_name": "Orbbec Gemini 2 (91\u00b0 3D RGB-D + IMU)",
+  "module_type": "rgbd_slam_cam",
+  "protocol": "usb_cdc",
+  "eeprom_address": "0x5A",
+  "mass_g": 98.0,
+  "power_draw_w": 2.5,
+  "enabled_by_default": true,
+  "calibration_offset": [
+    0.0,
+    0.014,
+    -0.078
+  ],
+  "calibration_rotation_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "visual_size": [
+    0.09,
+    0.025,
+    0.03
+  ],
+  "visual_color": [
+    0.14,
+    0.72,
+    0.88
+  ],
+  "capabilities": [
+    "slam_range",
+    "rgb_cam",
+    "depth_cam",
+    "active_ir",
+    "imu_vio"
+  ],
+  "slam_profile": {
+    "sensor_kind": "rgbd_3d",
+    "short_label": "Gemini2",
+    "priority": 90,
+    "fov_deg": 91.0,
+    "vfov_slices_deg": [
+      -14.0,
+      0.0,
+      24.0
+    ],
+    "ray_count": 37,
+    "min_range_m": 0.15,
+    "max_range_m": 8.5,
+    "noise_base_m": 0.005,
+    "noise_quad_m": 0.0028,
+    "trust_weight": 0.9,
+    "glass_mode": "specular",
+    "glass_cos_min": 0.96,
+    "dark_capable": true,
+    "rgb_vfov_deg": 55.0,
+    "depth_vfov_deg": 66.0,
+    "ray_style": "gemini2",
+    "mount_height_m": 0.015,
+    "mount_fwd_m": 0.08
+  },
+  "driver_profile": {
+    "hfov_deg": 91.0,
+    "vfov_deg": 66.0,
+    "rgb_hfov_deg": 86.0,
+    "rgb_vfov_deg": 55.0,
+    "range_min_m": 0.15,
+    "range_opt_m": 5.0,
+    "range_max_m": 10.0,
+    "active_ir_projector": true,
+    "imu_6dof": true,
+    "ros2_node": "orbbec_camera_node",
+    "rgb_topic": "/camera/color/image_raw",
+    "depth_topic": "/camera/depth/points",
+    "scan_topic": "/scan"
+  }
+}

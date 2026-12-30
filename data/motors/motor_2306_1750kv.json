@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "sort_order": 30,
+  "id": "motor_2306_1750kv",
+  "display_name": "2306 1750KV Smooth Recon 5\" (4S-6S)",
+  "stator_size": "2306",
+  "kv": 1750.0,
+  "mass_g": 34.0,
+  "internal_resistance_ohm": 0.072,
+  "max_current_a": 36.0,
+  "voltage_min_s": 4,
+  "voltage_max_s": 6,
+  "max_thrust_g": 1050.0,
+  "hover_efficiency_g_per_w": 6.5,
+  "thrust_curve": [
+    {
+      "throttle": 0.25,
+      "thrust_g": 185.0,
+      "power_w": 26.0
+    },
+    {
+      "throttle": 0.5,
+      "thrust_g": 455.0,
+      "power_w": 72.0
+    },
+    {
+      "throttle": 0.75,
+      "thrust_g": 760.0,
+      "power_w": 168.0
+    },
+    {
+      "throttle": 1.0,
+      "thrust_g": 1050.0,
+      "power_w": 335.0
+    }
+  ],
+  "notes": "Phase 2 PETG + Carbon 5-inch balanced efficiency motor."
+}

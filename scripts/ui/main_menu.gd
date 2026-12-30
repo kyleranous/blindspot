@@ -21,6 +21,7 @@ var _selected_env_idx: int = 0
 var _selected_profile_idx: int = 0
 var _shop_open: bool = false
 var _update_url: String = AppVersion.RELEASES_PAGE_URL
+var _hot_reload_accum_s: float = 0.0
 
 @onready var _version_badge: Label = %VersionBadge
 @onready var _menu_update_btn: Button = %MenuUpdateBtn
@@ -52,15 +53,41 @@ var _update_url: String = AppVersion.RELEASES_PAGE_URL
 
 func _ready() -> void:
 	_version_badge.text = "v%s" % AppVersion.CURRENT
+	_load_catalog_into_ui()
+	_connect_signals()
+	_update_env_cards(0)
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	_hot_reload_accum_s += delta
+	if _hot_reload_accum_s >= 1.5:
+		_hot_reload_accum_s = 0.0
+		if HardwareRegistry.check_for_custom_changes():
+			reload_from_registry()
+
+
+func _load_catalog_into_ui() -> void:
 	_airframe_presets = SimulatorCatalog.create_airframe_presets()
 	_profiles = SimulatorCatalog.create_drone_profiles()
 
+	_shop_airframe_select.clear()
 	for af in _airframe_presets:
-		_shop_airframe_select.add_item(af.display_name)
+		var lbl: String = "%s [Custom]" % af.display_name if af.is_custom else af.display_name
+		_shop_airframe_select.add_item(lbl)
 
 	_populate_profile_buttons()
-	_connect_signals()
-	_update_env_cards(0)
+
+
+func reload_from_registry() -> void:
+	if _drone != null:
+		_drone.reload_hardware_catalog()
+	else:
+		HardwareRegistry.reload_all()
+	_load_catalog_into_ui()
+	_populate_shop_modules()
+	_sync_shop_controls_from_drone()
 
 
 func _connect_signals() -> void:
@@ -121,7 +148,10 @@ func set_update_status_text(status_text: String) -> void:
 
 func open_menu(open_shop_directly: bool = false) -> void:
 	visible = true
-	_sync_shop_controls_from_drone()
+	if HardwareRegistry.check_for_custom_changes():
+		reload_from_registry()
+	else:
+		_sync_shop_controls_from_drone()
 	_drone_shop_btn.button_pressed = open_shop_directly
 
 
@@ -148,7 +178,8 @@ func _populate_profile_buttons() -> void:
 		btn.button_pressed = (i == _selected_profile_idx)
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.clip_text = true
-		btn.text = "%s\n%s" % [str(p["name"]), str(p["subtitle"])]
+		var custom_tag: String = " [Custom]" if bool(p.get("is_custom", false)) else ""
+		btn.text = "%s%s\n%s" % [str(p["name"]), custom_tag, str(p.get("subtitle", ""))]
 		var idx: int = i
 		btn.pressed.connect(func() -> void:
 			_select_profile(idx)
@@ -166,7 +197,8 @@ func _populate_shop_modules() -> void:
 
 	for mod in _drone.module_catalog:
 		var cb := CheckBox.new()
-		cb.text = "%s (%.0fg | %.1fW)" % [mod.display_name, mod.mass_g, mod.power_draw_w]
+		var custom_tag: String = " [Custom]" if mod.is_custom else ""
+		cb.text = "%s%s (%.0fg | %.1fW)" % [mod.display_name, custom_tag, mod.mass_g, mod.power_draw_w]
 		cb.clip_text = true
 		cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cb.button_pressed = bool(_drone.enabled_module_ids.get(mod.id, false))
@@ -213,7 +245,7 @@ func _update_env_cards(env_idx: int) -> void:
 		1:
 			_env_details_lbl.text = (
 				"[b][color=#38bdf8]Two-Street Suburban Neighborhood[/color][/b]\n"
-				+ "Indoor-to-outdoor hybrid testing across Maple Ave & Oak Ln with 3 enterable homes (1F/2F, basement & slab-on-grade), 11 varied neighbor houses, street trees, lamps, and parked cars."
+				+ "Indoor-to-outdoor hybrid testing across Maple Ave & Oak Ln with 5 enterable homes (1F/2F, basement, cottage, townhouse & slab-on-grade), 9 varied neighbor houses, street trees, lamps, and parked cars."
 			)
 		2:
 			_env_details_lbl.text = (

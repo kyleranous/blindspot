@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "sort_order": 100,
+  "id": "wireless_charger_dock",
+  "display_name": "Inductive Charging Coil",
+  "module_type": "wireless_charger_dock",
+  "protocol": "i2c_power",
+  "eeprom_address": "0x56",
+  "mass_g": 38.0,
+  "power_draw_w": 0.2,
+  "enabled_by_default": true,
+  "calibration_offset": [
+    0.0,
+    -0.042,
+    0.0
+  ],
+  "calibration_rotation_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "visual_size": [
+    0.064,
+    0.008,
+    0.064
+  ],
+  "visual_color": [
+    0.68,
+    0.42,
+    0.96
+  ],
+  "capabilities": [
+    "charging_dock"
+  ],
+  "slam_profile": {},
+  "driver_profile": {
+    "charging_dock_capability": true,
+    "charge_rate_w": 25.0
+  }
+}

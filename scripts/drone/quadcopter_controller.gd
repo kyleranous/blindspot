@@ -6,6 +6,7 @@ extends RigidBody3D
 
 signal configuration_changed(trade_study: Dictionary, active_modules: Array[DroneModuleConfig])
 signal telemetry_updated(telemetry: Dictionary)
+signal hardware_catalog_reloaded(summary: Dictionary)
 
 @export var manual_max_speed_mps: float = 4.2
 @export var manual_yaw_rate_rad: float = 1.8
@@ -81,12 +82,38 @@ func _ready() -> void:
 
 	## Load default Phase 1 Cardboard Box-Beam preset & ID EEPROM module catalog
 	var presets: Array[AirframeConfig] = SimulatorCatalog.create_airframe_presets()
-	airframe = presets[0]
+	airframe = presets[0] if not presets.is_empty() else AirframeConfig.new()
 	module_catalog = SimulatorCatalog.create_module_catalog()
 	for mod in module_catalog:
 		enabled_module_ids[mod.id] = mod.enabled_by_default
 
 	rebuild_drone_configuration("Boot Hardware Discovery Daemon")
+
+
+func reload_hardware_catalog() -> Dictionary:
+	var summary: Dictionary = HardwareRegistry.reload_all()
+	module_catalog = SimulatorCatalog.create_module_catalog()
+	var valid_ids: Dictionary = {}
+	for mod in module_catalog:
+		valid_ids[mod.id] = true
+		if not enabled_module_ids.has(mod.id):
+			enabled_module_ids[mod.id] = mod.enabled_by_default
+	for existing_id in enabled_module_ids.keys():
+		if not valid_ids.has(existing_id):
+			enabled_module_ids.erase(existing_id)
+
+	if airframe != null:
+		var updated_af: AirframeConfig = HardwareRegistry.get_frame(airframe.id)
+		if updated_af != null:
+			airframe = updated_af
+	else:
+		var presets: Array[AirframeConfig] = SimulatorCatalog.create_airframe_presets()
+		if not presets.is_empty():
+			airframe = presets[0]
+
+	rebuild_drone_configuration("Hardware Registry reloaded (%d custom)" % int(summary.get("custom_count", 0)))
+	hardware_catalog_reloaded.emit(summary)
+	return summary
 
 
 func get_active_modules() -> Array[DroneModuleConfig]:

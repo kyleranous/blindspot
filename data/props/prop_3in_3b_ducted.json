@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "sort_order": 10,
+  "id": "prop_3in_3b_ducted",
+  "display_name": "3.0x2.5 3-Blade Cinewhoop (Ducted)",
+  "diameter_in": 3.0,
+  "diameter_mm": 76.2,
+  "pitch_in": 2.5,
+  "blade_count": 3,
+  "chord_mm": 12.0,
+  "mass_g": 1.9,
+  "ct": 0.108,
+  "cq": 0.0095,
+  "ducted": true,
+  "max_rpm": 36000.0,
+  "notes": "Indoor ducted safety prop for tight CQB hallways."
+}
