@@ -58,7 +58,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Card" type="PanelContainer" parent="Backdrop/CenterContainer"]
-custom_minimum_size = Vector2(720, 590)
+custom_minimum_size = Vector2(840, 600)
 layout_mode = 2
 
 [node name="VBox" type="VBoxContainer" parent="Backdrop/CenterContainer/Card"]
@@ -86,53 +86,99 @@ theme_override_colors/font_color = Color(0.68, 0.78, 0.88, 1)
 theme_override_font_sizes/font_size = 11
 text = "Create sensors, motors, propellers & parametric CAD frames (SVG/DXF/STL/OBJ export + STEP/DXF/DWG import)."
 
-[node name="DesignerTabs" type="TabContainer" parent="Backdrop/CenterContainer/Card/VBox"]
-unique_name_in_owner = true
+[node name="BodySplit" type="HBoxContainer" parent="Backdrop/CenterContainer/Card/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
+theme_override_constants/separation = 10
 
-[node name="SensorModule" type="ScrollContainer" parent="Backdrop/CenterContainer/Card/VBox/DesignerTabs"]
+[node name="DesignerTabs" type="TabContainer" parent="Backdrop/CenterContainer/Card/VBox/BodySplit"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="SensorModule" type="ScrollContainer" parent="Backdrop/CenterContainer/Card/VBox/BodySplit/DesignerTabs"]
 layout_mode = 2
 metadata/_tab_index = 0
 
-[node name="ModuleFormRoot" type="VBoxContainer" parent="Backdrop/CenterContainer/Card/VBox/DesignerTabs/SensorModule"]
+[node name="ModuleFormRoot" type="VBoxContainer" parent="Backdrop/CenterContainer/Card/VBox/BodySplit/DesignerTabs/SensorModule"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 6
 
-[node name="Motor" type="ScrollContainer" parent="Backdrop/CenterContainer/Card/VBox/DesignerTabs"]
+[node name="Motor" type="ScrollContainer" parent="Backdrop/CenterContainer/Card/VBox/BodySplit/DesignerTabs"]
 visible = false
 layout_mode = 2
 metadata/_tab_index = 1
 
-[node name="MotorFormRoot" type="VBoxContainer" parent="Backdrop/CenterContainer/Card/VBox/DesignerTabs/Motor"]
+[node name="MotorFormRoot" type="VBoxContainer" parent="Backdrop/CenterContainer/Card/VBox/BodySplit/DesignerTabs/Motor"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 6
 
-[node name="Propeller" type="ScrollContainer" parent="Backdrop/CenterContainer/Card/VBox/DesignerTabs"]
+[node name="Propeller" type="ScrollContainer" parent="Backdrop/CenterContainer/Card/VBox/BodySplit/DesignerTabs"]
 visible = false
 layout_mode = 2
 metadata/_tab_index = 2
 
-[node name="PropFormRoot" type="VBoxContainer" parent="Backdrop/CenterContainer/Card/VBox/DesignerTabs/Propeller"]
+[node name="PropFormRoot" type="VBoxContainer" parent="Backdrop/CenterContainer/Card/VBox/BodySplit/DesignerTabs/Propeller"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 6
 
-[node name="FrameCad" type="ScrollContainer" parent="Backdrop/CenterContainer/Card/VBox/DesignerTabs"]
+[node name="FrameCad" type="ScrollContainer" parent="Backdrop/CenterContainer/Card/VBox/BodySplit/DesignerTabs"]
 visible = false
 layout_mode = 2
 metadata/_tab_index = 3
 
-[node name="FrameFormRoot" type="VBoxContainer" parent="Backdrop/CenterContainer/Card/VBox/DesignerTabs/FrameCad"]
+[node name="FrameFormRoot" type="VBoxContainer" parent="Backdrop/CenterContainer/Card/VBox/BodySplit/DesignerTabs/FrameCad"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 6
+
+[node name="PreviewColumn" type="PanelContainer" parent="Backdrop/CenterContainer/Card/VBox/BodySplit"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(226, 0)
+layout_mode = 2
+
+[node name="PreviewVBox" type="VBoxContainer" parent="Backdrop/CenterContainer/Card/VBox/BodySplit/PreviewColumn"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="PreviewTitleLbl" type="Label" parent="Backdrop/CenterContainer/Card/VBox/BodySplit/PreviewColumn/PreviewVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.36, 0.88, 0.98, 1)
+theme_override_font_sizes/font_size = 11
+horizontal_alignment = 1
+text = "LIVE 3D MODEL"
+
+[node name="PreviewViewportContainer" type="SubViewportContainer" parent="Backdrop/CenterContainer/Card/VBox/BodySplit/PreviewColumn/PreviewVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(210, 220)
+layout_mode = 2
+size_flags_vertical = 3
+stretch = true
+
+[node name="PreviewViewport" type="SubViewport" parent="Backdrop/CenterContainer/Card/VBox/BodySplit/PreviewColumn/PreviewVBox/PreviewViewportContainer"]
+unique_name_in_owner = true
+own_world_3d = true
+handle_input_locally = false
+msaa_3d = 2
+size = Vector2i(210, 220)
+render_target_update_mode = 4
+
+[node name="PreviewSpecLbl" type="RichTextLabel" parent="Backdrop/CenterContainer/Card/VBox/BodySplit/PreviewColumn/PreviewVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 74)
+layout_mode = 2
+bbcode_enabled = true
+fit_content = true
+theme_override_font_sizes/normal_font_size = 10
 
 [node name="StatusLbl" type="Label" parent="Backdrop/CenterContainer/Card/VBox"]
 unique_name_in_owner = true

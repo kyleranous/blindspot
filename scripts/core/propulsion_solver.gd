@@ -280,27 +280,69 @@ static func solve(
 
 
 static func allocate_wrench(b_mat: Array, arm_max_thrust_n: PackedFloat32Array, desired_wrench: PackedFloat32Array) -> Dictionary:
-	## Solves B * T = [F_y, tau_pitch, tau_roll, tau_yaw] and clamps physically to [0, T_max_i].
-	var raw_t: PackedFloat32Array = solve_4x4(b_mat, desired_wrench)
+	## Prioritized 4x4 Control Allocation (PX4 / Betaflight Airmode-style desaturation):
+	##   Priority 1: Collective vertical thrust (balanced around true CG)
+	##   Priority 2: Pitch & Roll attitude torque (scaled proportionally if motors saturate)
+	##   Priority 3: Yaw torque (strictly desaturated to remaining motor headroom so yaw
+	##               turns NEVER blow up vertical thrust or inject pitch/roll kickback!)
+	var t_min := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+	var t_max := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+	for i in range(4):
+		var tm: float = maxf(arm_max_thrust_n[i], 0.05)
+		t_max[i] = tm
+		## Realistic brushless ESC idle thrust (~12g max, or 4% of small motor thrust)
+		t_min[i] = minf(0.04 * tm, 0.12)
+
+	var t_thrust: PackedFloat32Array = solve_4x4(b_mat, PackedFloat32Array([desired_wrench[0], 0.0, 0.0, 0.0]))
+	var t_rp: PackedFloat32Array = solve_4x4(b_mat, PackedFloat32Array([0.0, desired_wrench[1], desired_wrench[2], 0.0]))
+	var t_yaw: PackedFloat32Array = solve_4x4(b_mat, PackedFloat32Array([0.0, 0.0, 0.0, desired_wrench[3]]))
+
 	var clamped_t := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 	var outputs := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 	var saturated_count: int = 0
 
-	if raw_t.size() == 4:
+	if t_thrust.size() == 4 and t_rp.size() == 4 and t_yaw.size() == 4:
+		## 1. Clamp collective thrust vector inside physical motor limits
+		var t_base := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 		for i in range(4):
-			var tmax: float = maxf(arm_max_thrust_n[i], 0.01)
-			var t_val: float = clampf(raw_t[i], 0.05 * tmax, tmax)
-			if raw_t[i] > tmax or raw_t[i] < 0.0:
-				saturated_count += 1
+			t_base[i] = clampf(t_thrust[i], t_min[i], t_max[i])
+
+		## 2. Scale Roll+Pitch cleanly to fit available headroom without distorting collective thrust
+		var rp_scale: float = 1.0
+		for i in range(4):
+			var d_rp: float = t_rp[i]
+			if d_rp > 1e-6:
+				rp_scale = minf(rp_scale, maxf(0.0, t_max[i] - t_base[i]) / d_rp)
+			elif d_rp < -1e-6:
+				rp_scale = minf(rp_scale, maxf(0.0, t_base[i] - t_min[i]) / (-d_rp))
+		rp_scale = clampf(rp_scale, 0.0, 1.0)
+		if rp_scale < 0.999:
+			saturated_count += 1
+		for i in range(4):
+			t_base[i] += t_rp[i] * rp_scale
+
+		## 3. Desaturate Yaw strictly into remaining headroom (zero vertical climb or pitch/roll cross-coupling!)
+		var yaw_scale: float = 1.0
+		for i in range(4):
+			var d_y: float = t_yaw[i]
+			if d_y > 1e-6:
+				yaw_scale = minf(yaw_scale, maxf(0.0, t_max[i] - t_base[i]) / d_y)
+			elif d_y < -1e-6:
+				yaw_scale = minf(yaw_scale, maxf(0.0, t_base[i] - t_min[i]) / (-d_y))
+		yaw_scale = clampf(yaw_scale, 0.0, 1.0)
+		if yaw_scale < 0.999:
+			saturated_count += 1
+
+		for i in range(4):
+			var t_val: float = clampf(t_base[i] + t_yaw[i] * yaw_scale, t_min[i], t_max[i])
 			clamped_t[i] = t_val
-			outputs[i] = clampf(t_val / tmax, 0.05, 1.0)
+			outputs[i] = clampf(t_val / t_max[i], 0.02, 1.0)
 	else:
 		for i in range(4):
-			var tmax: float = maxf(arm_max_thrust_n[i], 0.01)
-			clamped_t[i] = clampf(desired_wrench[0] * 0.25, 0.05 * tmax, tmax)
-			outputs[i] = clampf(clamped_t[i] / tmax, 0.05, 1.0)
+			clamped_t[i] = clampf(desired_wrench[0] * 0.25, t_min[i], t_max[i])
+			outputs[i] = clampf(clamped_t[i] / t_max[i], 0.02, 1.0)
 
-	## Recompute exact achieved wrench = B * clamped_t so physics reflects true motor saturation!
+	## Recompute exact achieved wrench = B * clamped_t so physics reflects true motor authority!
 	var achieved := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 	for r in range(4):
 		var s: float = 0.0

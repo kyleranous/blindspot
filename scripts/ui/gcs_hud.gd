@@ -34,6 +34,7 @@ var _has_pending_update: bool = false
 @onready var _bay_toggle_btn: Button = %BayToggleBtn
 @onready var _log_toggle_btn: Button = %LogToggleBtn
 @onready var _menu_return_btn: Button = %MenuReturnBtn
+@onready var _top_feedback_btn: Button = %TopFeedbackBtn
 @onready var _help_toggle_btn: Button = %HelpToggleBtn
 
 @onready var _update_banner: PanelContainer = %UpdateBanner
@@ -126,6 +127,9 @@ func _connect_ui_signals() -> void:
 	)
 	_menu_return_btn.pressed.connect(func() -> void:
 		main_menu_requested.emit()
+	)
+	_top_feedback_btn.pressed.connect(func() -> void:
+		feedback_requested.emit()
 	)
 	_help_toggle_btn.toggled.connect(func(on: bool) -> void:
 		_help_modal.visible = on

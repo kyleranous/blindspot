@@ -148,6 +148,11 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Menu"
 
+[node name="TopFeedbackBtn" type="Button" parent="HudRoot/TopRightCluster/TopRightHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Feedback"
+
 [node name="HelpToggleBtn" type="Button" parent="HudRoot/TopRightCluster/TopRightHBox"]
 unique_name_in_owner = true
 layout_mode = 2

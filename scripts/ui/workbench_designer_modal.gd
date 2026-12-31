@@ -30,9 +30,16 @@ const HEATMAP_MODES: PackedStringArray = ["Off", "2.5G Maneuver", "5.0G Crash"]
 @onready var _prop_root: VBoxContainer = %PropFormRoot
 @onready var _frame_root: VBoxContainer = %FrameFormRoot
 @onready var _status_lbl: Label = %StatusLbl
+@onready var _preview_column: PanelContainer = %PreviewColumn
+@onready var _preview_title_lbl: Label = %PreviewTitleLbl
+@onready var _preview_viewport: SubViewport = %PreviewViewport
+@onready var _preview_spec_lbl: RichTextLabel = %PreviewSpecLbl
 
 var _drone: QuadcopterController
 var _cad_file_dialog: FileDialog
+var _preview_root: Node3D
+var _preview_turntable: Node3D
+var _preview_camera: Camera3D
 
 ## Module form controls
 var _m_existing: OptionButton
@@ -142,6 +149,14 @@ func _ready() -> void:
 	_build_motor_form()
 	_build_prop_form()
 	_build_frame_form()
+	_setup_3d_preview_stage()
+	_tabs.tab_changed.connect(func(_idx: int) -> void: _refresh_3d_preview())
+
+
+func _process(delta: float) -> void:
+	if not visible or _preview_turntable == null or not _preview_column.visible:
+		return
+	_preview_turntable.rotate_y(delta * 0.85)
 
 
 func bind_drone(drone: QuadcopterController) -> void:
@@ -155,10 +170,14 @@ func open_modal(initial_tab: int = 0) -> void:
 		_load_airframe_into_form(_drone.airframe)
 	_set_status("", Color(0.70, 0.80, 0.90))
 	visible = true
+	_preview_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_refresh_3d_preview()
 
 
 func close_modal() -> void:
 	visible = false
+	if _preview_viewport != null:
+		_preview_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	closed.emit()
 
 
@@ -258,6 +277,9 @@ func _build_module_form() -> void:
 	_m_color.color = Color(0.22, 0.82, 0.92)
 	_m_color.edit_alpha = false
 	grid.add_child(_m_color)
+	for sb in [_m_mass, _m_power, _m_sx, _m_sy, _m_sz]:
+		sb.value_changed.connect(func(_v: float) -> void: _refresh_3d_preview())
+	_m_color.color_changed.connect(func(_c: Color) -> void: _refresh_3d_preview())
 
 	_mod_root.add_child(_section_lbl("COMPATIBLE HARDPOINTS"))
 	var hp_flow := HFlowContainer.new()
@@ -294,6 +316,7 @@ func _build_module_form() -> void:
 	sgrid.add_theme_constant_override("h_separation", 8)
 	sgrid.add_theme_constant_override("v_separation", 4)
 	_m_slam_kind = _add_opt(sgrid, "Sensor Kind", SENSOR_KINDS)
+	_m_slam_kind.item_selected.connect(func(_i: int) -> void: _refresh_3d_preview())
 	_m_slam_label = _add_line(sgrid, "Short HUD Tag", "Custom")
 	_m_slam_fov = _add_spin(sgrid, "HFOV (deg)", 15.0, 360.0, 1.0, 120.0)
 	_m_slam_rays = _add_spin(sgrid, "Ray / Beam Cnt", 8.0, 120.0, 1.0, 36.0)
@@ -351,6 +374,9 @@ func _build_motor_form() -> void:
 	_mt_min_s = _add_spin(grid, "Min Cells (S)", 1.0, 12.0, 1.0, 4.0)
 	_mt_max_s = _add_spin(grid, "Max Cells (S)", 1.0, 12.0, 1.0, 6.0)
 	_mt_notes = _add_line(grid, "Notes", "Custom bench-measured brushless motor")
+	_mt_stator.text_changed.connect(func(_t: String) -> void: _refresh_3d_preview())
+	for sb in [_mt_kv, _mt_mass, _mt_thrust, _mt_eff]:
+		sb.value_changed.connect(func(_v: float) -> void: _refresh_3d_preview())
 
 
 func _build_prop_form() -> void:
@@ -396,6 +422,9 @@ func _build_prop_form() -> void:
 	_pr_ducted.text = "Ducted / Cinewhoop"
 	grid.add_child(_pr_ducted)
 	_pr_notes = _add_line(grid, "Notes", "Custom propeller profile")
+	for sb in [_pr_diam, _pr_pitch, _pr_blades, _pr_chord, _pr_mass]:
+		sb.value_changed.connect(func(_v: float) -> void: _refresh_3d_preview())
+	_pr_ducted.toggled.connect(func(_on: bool) -> void: _refresh_3d_preview())
 
 
 func _build_frame_form() -> void:
@@ -1008,3 +1037,319 @@ func _select_opt_text(ob: OptionButton, target: String) -> void:
 func _set_status(msg: String, col: Color) -> void:
 	_status_lbl.text = msg
 	_status_lbl.add_theme_color_override("font_color", col)
+
+
+## ============================================================================
+## LIVE 3D COMPONENT PREVIEW (MOTOR / PROPELLER / SENSOR)
+## ============================================================================
+
+func _setup_3d_preview_stage() -> void:
+	if _preview_viewport == null:
+		return
+	_preview_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_preview_root = Node3D.new()
+	_preview_root.name = "PreviewStage"
+	_preview_viewport.add_child(_preview_root)
+
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.05, 0.08, 0.13)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.55, 0.68, 0.84)
+	env.ambient_light_energy = 0.85
+	var we := WorldEnvironment.new()
+	we.environment = env
+	_preview_root.add_child(we)
+
+	var key_light := DirectionalLight3D.new()
+	key_light.rotation_degrees = Vector3(-42.0, 35.0, 0.0)
+	key_light.light_energy = 1.6
+	_preview_root.add_child(key_light)
+
+	var rim_light := DirectionalLight3D.new()
+	rim_light.rotation_degrees = Vector3(-20.0, -145.0, 0.0)
+	rim_light.light_color = Color(0.35, 0.82, 1.0)
+	rim_light.light_energy = 0.85
+	_preview_root.add_child(rim_light)
+
+	## Subtle circular workbench pedestal
+	var ped := MeshInstance3D.new()
+	var ped_cyl := CylinderMesh.new()
+	ped_cyl.top_radius = 0.095
+	ped_cyl.bottom_radius = 0.10
+	ped_cyl.height = 0.004
+	ped.mesh = ped_cyl
+	ped.position = Vector3(0.0, -0.025, 0.0)
+	var ped_mat := StandardMaterial3D.new()
+	ped_mat.albedo_color = Color(0.11, 0.16, 0.24)
+	ped_mat.roughness = 0.55
+	ped.material_override = ped_mat
+	_preview_root.add_child(ped)
+
+	_preview_turntable = Node3D.new()
+	_preview_turntable.name = "Turntable"
+	_preview_root.add_child(_preview_turntable)
+
+	_preview_camera = Camera3D.new()
+	_preview_camera.fov = 38.0
+	_preview_camera.position = Vector3(0.0, 0.08, 0.14)
+	_preview_root.add_child(_preview_camera)
+	_preview_camera.look_at(Vector3.ZERO, Vector3.UP)
+
+
+func _refresh_3d_preview() -> void:
+	if _preview_turntable == null or _preview_column == null:
+		return
+	var tab: int = _tabs.current_tab
+	## Hide side preview column on Frame CAD tab (Frame CAD previews directly on main 3D drone)
+	_preview_column.visible = (tab != 3)
+	if not _preview_column.visible:
+		return
+
+	for c in _preview_turntable.get_children():
+		c.queue_free()
+
+	if tab == 0:
+		_build_sensor_preview_mesh()
+	elif tab == 1:
+		_build_motor_preview_mesh()
+	elif tab == 2:
+		_build_prop_preview_mesh()
+
+
+func _build_sensor_preview_mesh() -> void:
+	_preview_title_lbl.text = "LIVE 3D SENSOR MODEL"
+	var sx: float = clampf(_m_sx.value / 1000.0, 0.01, 0.25)
+	var sy: float = clampf(_m_sy.value / 1000.0, 0.008, 0.15)
+	var sz: float = clampf(_m_sz.value / 1000.0, 0.01, 0.25)
+	var kind: String = SENSOR_KINDS[clampi(_m_slam_kind.selected, 0, SENSOR_KINDS.size() - 1)]
+
+	var body := MeshInstance3D.new()
+	if kind == "lidar_2d" or kind == "mmwave_rf":
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = sx * 0.5
+		cyl.bottom_radius = sx * 0.5
+		cyl.height = sy
+		cyl.radial_segments = 8 if kind == "mmwave_rf" else 24
+		body.mesh = cyl
+	else:
+		var box := BoxMesh.new()
+		box.size = Vector3(sx, sy, sz)
+		body.mesh = box
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = _m_color.color
+	mat.roughness = 0.28
+	mat.metallic = 0.45
+	body.material_override = mat
+	_preview_turntable.add_child(body)
+
+	if kind == "rgbd_3d":
+		var face := MeshInstance3D.new()
+		var fbox := BoxMesh.new()
+		fbox.size = Vector3(sx * 0.88, sy * 0.72, 0.003)
+		face.mesh = fbox
+		face.position = Vector3(0.0, 0.0, sz * 0.5 + 0.001)
+		var fmat := StandardMaterial3D.new()
+		fmat.albedo_color = Color(0.05, 0.07, 0.10)
+		fmat.roughness = 0.12
+		face.material_override = fmat
+		_preview_turntable.add_child(face)
+
+		for lx in [-sx * 0.28, 0.0, sx * 0.28]:
+			var lens := MeshInstance3D.new()
+			var lcyl := CylinderMesh.new()
+			lcyl.top_radius = minf(sy * 0.22, 0.007)
+			lcyl.bottom_radius = minf(sy * 0.22, 0.007)
+			lcyl.height = 0.004
+			lens.mesh = lcyl
+			lens.rotation_degrees.x = 90.0
+			lens.position = Vector3(lx, 0.0, sz * 0.5 + 0.0025)
+			var lmat := StandardMaterial3D.new()
+			lmat.albedo_color = Color(0.16, 0.65, 0.92)
+			lmat.emission_enabled = true
+			lmat.emission = Color(0.12, 0.52, 0.80)
+			lmat.emission_energy_multiplier = 0.8
+			lens.material_override = lmat
+			_preview_turntable.add_child(lens)
+
+	var max_d: float = maxf(sx, maxf(sy, sz))
+	_frame_preview_camera(maxf(max_d * 2.1, 0.085))
+	_preview_spec_lbl.text = (
+		"[color=#94a3b8]Envelope:[/color] [b]%.0f × %.0f × %.0f mm[/b]\n" % [_m_sx.value, _m_sy.value, _m_sz.value]
+		+ "[color=#94a3b8]Mass:[/color] [b]%.0f g[/b]  |  [color=#94a3b8]Power:[/color] [b]%.1f W[/b]" % [_m_mass.value, _m_power.value]
+	)
+
+
+func _build_motor_preview_mesh() -> void:
+	_preview_title_lbl.text = "LIVE 3D MOTOR MODEL"
+	var dims: Vector2 = _parse_stator_mm(_mt_stator.text.strip_edges())
+	var stator_d_m: float = dims.x / 1000.0
+	var stator_h_m: float = dims.y / 1000.0
+	var bell_r: float = (stator_d_m + 0.0055) * 0.5
+	var bell_h: float = stator_h_m + 0.0065
+
+	var base_mat := StandardMaterial3D.new()
+	base_mat.albedo_color = Color(0.16, 0.19, 0.24)
+	base_mat.metallic = 0.80
+	base_mat.roughness = 0.30
+
+	var bell_mat := StandardMaterial3D.new()
+	bell_mat.albedo_color = Color(0.24, 0.30, 0.38)
+	bell_mat.metallic = 0.85
+	bell_mat.roughness = 0.22
+
+	var copper_mat := StandardMaterial3D.new()
+	copper_mat.albedo_color = Color(0.84, 0.44, 0.16)
+	copper_mat.metallic = 0.88
+	copper_mat.roughness = 0.28
+
+	var steel_mat := StandardMaterial3D.new()
+	steel_mat.albedo_color = Color(0.82, 0.85, 0.90)
+	steel_mat.metallic = 0.92
+	steel_mat.roughness = 0.18
+
+	## Mounting base flange
+	var base := MeshInstance3D.new()
+	var base_c := CylinderMesh.new()
+	base_c.top_radius = bell_r * 0.96
+	base_c.bottom_radius = bell_r * 1.04
+	base_c.height = 0.0035
+	base.mesh = base_c
+	base.position = Vector3(0.0, -bell_h * 0.5 - 0.002, 0.0)
+	base.material_override = base_mat
+	_preview_turntable.add_child(base)
+
+	## Inner visible copper stator windings
+	var stator := MeshInstance3D.new()
+	var st_c := CylinderMesh.new()
+	st_c.top_radius = stator_d_m * 0.5
+	st_c.bottom_radius = stator_d_m * 0.5
+	st_c.height = stator_h_m
+	stator.mesh = st_c
+	stator.position = Vector3(0.0, -0.001, 0.0)
+	stator.material_override = copper_mat
+	_preview_turntable.add_child(stator)
+
+	## Outer machined aluminum bell (slightly elevated so copper windings gleam beneath)
+	var bell := MeshInstance3D.new()
+	var bl_c := CylinderMesh.new()
+	bl_c.top_radius = bell_r
+	bl_c.bottom_radius = bell_r
+	bl_c.height = bell_h * 0.72
+	bell.mesh = bl_c
+	bell.position = Vector3(0.0, bell_h * 0.16, 0.0)
+	bell.material_override = bell_mat
+	_preview_turntable.add_child(bell)
+
+	## Top cooling hub collar + M5 threaded prop shaft
+	var shaft := MeshInstance3D.new()
+	var sh_c := CylinderMesh.new()
+	sh_c.top_radius = 0.0025
+	sh_c.bottom_radius = 0.0025
+	sh_c.height = 0.013
+	shaft.mesh = sh_c
+	shaft.position = Vector3(0.0, bell_h * 0.52 + 0.0065, 0.0)
+	shaft.material_override = steel_mat
+	_preview_turntable.add_child(shaft)
+
+	## 3 silicone ESC phase wires exiting the base
+	for wi in range(-1, 2):
+		var wire := MeshInstance3D.new()
+		var wbox := BoxMesh.new()
+		wbox.size = Vector3(0.0016, 0.0016, 0.016)
+		wire.mesh = wbox
+		wire.position = Vector3(float(wi) * 0.0026, -bell_h * 0.5 - 0.002, bell_r + 0.007)
+		wire.material_override = base_mat
+		_preview_turntable.add_child(wire)
+
+	_frame_preview_camera(maxf(bell_r * 4.8, 0.068))
+	_preview_spec_lbl.text = (
+		"[color=#38bdf8][b]Stator %.0f×%.0f mm[/b][/color] · [b]%.0f KV[/b]\n" % [dims.x, dims.y, _mt_kv.value]
+		+ "[color=#4ade80]Max Thrust: [b]%.0f g[/b][/color] · %.1f g/W\n" % [_mt_thrust.value, _mt_eff.value]
+		+ "[color=#94a3b8]Mass:[/color] [b]%.1f g[/b] (4x = %.0f g)" % [_mt_mass.value, _mt_mass.value * 4.0]
+	)
+
+
+func _build_prop_preview_mesh() -> void:
+	_preview_title_lbl.text = "LIVE 3D PROPELLER MODEL"
+	var diam_m: float = clampf(_pr_diam.value * 0.0254, 0.05, 0.36)
+	var radius_m: float = diam_m * 0.5
+	var chord_m: float = clampf(_pr_chord.value / 1000.0, 0.005, 0.06)
+	var blades: int = clampi(int(_pr_blades.value), 2, 6)
+	var pitch_rad: float = atan2(_pr_pitch.value, PI * 0.70 * maxf(_pr_diam.value, 1.0))
+
+	var hub_mat := StandardMaterial3D.new()
+	hub_mat.albedo_color = Color(0.16, 0.19, 0.24)
+	hub_mat.roughness = 0.35
+
+	var blade_mat := StandardMaterial3D.new()
+	blade_mat.albedo_color = Color(0.95, 0.48, 0.14) if not _pr_ducted.button_pressed else Color(0.24, 0.84, 0.76)
+	blade_mat.roughness = 0.25
+	blade_mat.metallic = 0.15
+
+	## Center prop hub
+	var hub := MeshInstance3D.new()
+	var hc := CylinderMesh.new()
+	hc.top_radius = maxf(diam_m * 0.055, 0.0055)
+	hc.bottom_radius = maxf(diam_m * 0.062, 0.006)
+	hc.height = 0.008
+	hub.mesh = hc
+	hub.material_override = hub_mat
+	_preview_turntable.add_child(hub)
+
+	## Angled blades with true geometric pitch twist
+	for b in range(blades):
+		var pivot := Node3D.new()
+		pivot.rotation.y = (TAU / float(blades)) * float(b)
+		var blade := MeshInstance3D.new()
+		var bmesh := BoxMesh.new()
+		bmesh.size = Vector3(chord_m, 0.0018, radius_m * 0.94)
+		blade.mesh = bmesh
+		blade.position = Vector3(0.0, 0.0, radius_m * 0.50)
+		blade.rotation.z = pitch_rad
+		blade.material_override = blade_mat
+		pivot.add_child(blade)
+		_preview_turntable.add_child(pivot)
+
+	## Optional cinewhoop duct ring
+	if _pr_ducted.button_pressed:
+		var duct := MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = radius_m + 0.003
+		torus.outer_radius = radius_m + 0.010
+		torus.rings = 32
+		torus.ring_segments = 10
+		duct.mesh = torus
+		duct.scale = Vector3(1.0, 2.2, 1.0)
+		var dmat := StandardMaterial3D.new()
+		dmat.albedo_color = Color(0.24, 0.28, 0.35)
+		dmat.roughness = 0.45
+		duct.material_override = dmat
+		_preview_turntable.add_child(duct)
+
+	_frame_preview_camera(maxf(diam_m * 1.45, 0.14))
+	_preview_spec_lbl.text = (
+		"[color=#38bdf8][b]%.1f × %.1f in · %d-Blade[/b][/color]\n" % [_pr_diam.value, _pr_pitch.value, blades]
+		+ "[color=#94a3b8]Pitch Angle:[/color] [b]%.1f°[/b] · Chord %.0f mm\n" % [rad_to_deg(pitch_rad), _pr_chord.value]
+		+ "[color=#94a3b8]Mass:[/color] [b]%.1f g[/b] %s" % [_pr_mass.value, "[color=#4ade80]· DUCTED[/color]" if _pr_ducted.button_pressed else ""]
+	)
+
+
+func _frame_preview_camera(dist: float) -> void:
+	if _preview_camera == null:
+		return
+	_preview_camera.position = Vector3(0.0, dist * 0.56, dist)
+	_preview_camera.look_at(Vector3.ZERO, Vector3.UP)
+
+
+static func _parse_stator_mm(stator_str: String) -> Vector2:
+	var digits: String = ""
+	for i in range(stator_str.length()):
+		var ch: String = stator_str.substr(i, 1)
+		if ch >= "0" and ch <= "9":
+			digits += ch
+	if digits.length() >= 4:
+		var d_mm: float = clampf(float(digits.substr(0, 2)), 8.0, 60.0)
+		var h_mm: float = clampf(float(digits.substr(2, 2)), 2.0, 30.0)
+		return Vector2(d_mm, h_mm)
+	return Vector2(22.0, 7.0)

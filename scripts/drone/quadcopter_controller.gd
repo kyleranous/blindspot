@@ -840,7 +840,12 @@ func _run_internal_pid_and_forces(delta: float, desired_vel_xz: Vector2, target_
 	)
 	var torque_local: Vector3 = alpha_local * inertia
 	var max_t_rp: float = max_total_thrust_n * (airframe.get_effective_arm_length_mm() / 1000.0) * 0.35
-	var max_t_y: float = max_t_rp * 0.4
+	## Scale yaw torque cap to realistic physical prop drag authority (~k_yaw * hover weight)
+	var avg_k_yaw: float = 0.011
+	var arm_k_arr: PackedFloat32Array = _last_propulsion.get("arm_k_yaw", PackedFloat32Array())
+	if arm_k_arr.size() == 4:
+		avg_k_yaw = (arm_k_arr[0] + arm_k_arr[1] + arm_k_arr[2] + arm_k_arr[3]) * 0.25
+	var max_t_y: float = clampf(force_mag * avg_k_yaw * 0.85, 0.025, max_t_rp * 0.25)
 	torque_local = Vector3(
 		clampf(torque_local.x, -max_t_rp, max_t_rp),
 		clampf(torque_local.y, -max_t_y, max_t_y),
