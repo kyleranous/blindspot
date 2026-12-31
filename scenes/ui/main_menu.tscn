@@ -283,6 +283,41 @@ text = "AIRFRAME CHASSIS"
 unique_name_in_owner = true
 layout_mode = 2
 
+[node name="ShopPropulsionGrid" type="GridContainer" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox"]
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 3
+
+[node name="ShopMotorLbl" type="Label" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox/ShopPropulsionGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.74, 0.86, 1)
+theme_override_font_sizes/font_size = 10
+text = "MOTORS (4X)"
+
+[node name="ShopPropLbl" type="Label" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox/ShopPropulsionGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.74, 0.86, 1)
+theme_override_font_sizes/font_size = 10
+text = "PROPELLERS (4X)"
+
+[node name="ShopMotorSelect" type="OptionButton" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox/ShopPropulsionGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+clip_text = true
+
+[node name="ShopPropSelect" type="OptionButton" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox/ShopPropulsionGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+clip_text = true
+
+[node name="OpenDesignerBtn" type="Button" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Design Custom Sensor / Motor / Prop (JSON)"
+
 [node name="ShopPayloadRow" type="HBoxContainer" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox"]
 layout_mode = 2
 
@@ -334,8 +369,8 @@ layout_mode = 2
 bbcode_enabled = true
 fit_content = true
 theme_override_font_sizes/normal_font_size = 10
-text = "[color=#fbbf24][b]Coming Soon — Full Engineering Workbench[/b][/color]
-Hardpoint slots & bus budgets, custom sensor/motor/prop designers, per-arm asymmetric field-repair solver, and parametric frame CAD."
+text = "[color=#fbbf24][b]Next Up (0.1.4a) — Field-Repair & Frame CAD[/b][/color]
+Per-arm asymmetric motor/prop solver (M1–M4), PX4/ArduPilot base profile export, parametric frame CAD with 3D stress heatmap, and DWG/STEP import."
 
 [node name="BottomActionBar" type="PanelContainer" parent="MenuRoot"]
 layout_mode = 1

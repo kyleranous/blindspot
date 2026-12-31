@@ -8,12 +8,15 @@ signal launch_mission_requested(env_idx: int)
 signal environment_preview_requested(env_idx: int)
 signal profile_selected(profile: Dictionary)
 signal drone_shop_toggled(is_open: bool)
+signal custom_designer_requested(initial_tab: int)
 signal feedback_requested
 signal help_requested
 signal quit_requested
 
 var _drone: QuadcopterController
 var _airframe_presets: Array[AirframeConfig] = []
+var _motor_catalog: Array[MotorConfig] = []
+var _prop_catalog: Array[PropellerConfig] = []
 var _profiles: Array[Dictionary] = []
 var _profile_buttons: Array[Button] = []
 var _shop_module_checks: Dictionary = {}
@@ -40,6 +43,9 @@ var _hot_reload_accum_s: float = 0.0
 
 @onready var _shop_back_btn: Button = %ShopBackBtn
 @onready var _shop_airframe_select: OptionButton = %ShopAirframeSelect
+@onready var _shop_motor_select: OptionButton = %ShopMotorSelect
+@onready var _shop_prop_select: OptionButton = %ShopPropSelect
+@onready var _open_designer_btn: Button = %OpenDesignerBtn
 @onready var _shop_payload_slider: HSlider = %ShopPayloadSlider
 @onready var _shop_payload_val: Label = %ShopPayloadVal
 @onready var _shop_trade_lbl: RichTextLabel = %ShopTradeLbl
@@ -71,12 +77,24 @@ func _process(delta: float) -> void:
 
 func _load_catalog_into_ui() -> void:
 	_airframe_presets = SimulatorCatalog.create_airframe_presets()
+	_motor_catalog = SimulatorCatalog.create_motor_catalog()
+	_prop_catalog = SimulatorCatalog.create_propeller_catalog()
 	_profiles = SimulatorCatalog.create_drone_profiles()
 
 	_shop_airframe_select.clear()
 	for af in _airframe_presets:
 		var lbl: String = "%s [Custom]" % af.display_name if af.is_custom else af.display_name
 		_shop_airframe_select.add_item(lbl)
+
+	_shop_motor_select.clear()
+	for mt in _motor_catalog:
+		var mlbl: String = "%s [Custom]" % mt.display_name if mt.is_custom else mt.display_name
+		_shop_motor_select.add_item(mlbl)
+
+	_shop_prop_select.clear()
+	for pr in _prop_catalog:
+		var plbl: String = "%s [Custom]" % pr.display_name if pr.is_custom else pr.display_name
+		_shop_prop_select.add_item(plbl)
 
 	_populate_profile_buttons()
 
@@ -113,6 +131,17 @@ func _connect_signals() -> void:
 	_shop_airframe_select.item_selected.connect(func(idx: int) -> void:
 		if _drone != null and idx >= 0 and idx < _airframe_presets.size():
 			_drone.set_airframe(_airframe_presets[idx])
+	)
+	_shop_motor_select.item_selected.connect(func(idx: int) -> void:
+		if _drone != null and idx >= 0 and idx < _motor_catalog.size():
+			_drone.apply_motor_config(_motor_catalog[idx])
+	)
+	_shop_prop_select.item_selected.connect(func(idx: int) -> void:
+		if _drone != null and idx >= 0 and idx < _prop_catalog.size():
+			_drone.apply_propeller_config(_prop_catalog[idx])
+	)
+	_open_designer_btn.pressed.connect(func() -> void:
+		custom_designer_requested.emit(0)
 	)
 	_shop_payload_slider.value_changed.connect(func(val: float) -> void:
 		_shop_payload_val.text = "%.0f g" % val
@@ -257,6 +286,14 @@ func _sync_shop_controls_from_drone() -> void:
 	for i in range(_airframe_presets.size()):
 		if _airframe_presets[i].id == _drone.airframe.id:
 			_shop_airframe_select.select(i)
+			break
+	for i in range(_motor_catalog.size()):
+		if _motor_catalog[i].id == _drone.airframe.default_motor_id:
+			_shop_motor_select.select(i)
+			break
+	for i in range(_prop_catalog.size()):
+		if _prop_catalog[i].id == _drone.airframe.default_prop_id:
+			_shop_prop_select.select(i)
 			break
 	_shop_payload_slider.set_value_no_signal(_drone.extra_payload_g)
 	_shop_payload_val.text = "%.0f g" % _drone.extra_payload_g

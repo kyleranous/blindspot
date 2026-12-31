@@ -153,8 +153,29 @@ func get_active_modules() -> Array[DroneModuleConfig]:
 
 
 func set_airframe(new_airframe: AirframeConfig) -> void:
-	airframe = new_airframe
+	airframe = new_airframe.duplicate(true) as AirframeConfig
 	rebuild_drone_configuration("Airframe swapped -> %s" % airframe.display_name)
+
+
+func apply_motor_config(motor: MotorConfig) -> void:
+	if airframe == null or motor == null:
+		return
+	airframe.default_motor_id = motor.id
+	airframe.motor_kv = motor.kv
+	airframe.motor_mass_each_g = motor.mass_g
+	airframe.max_thrust_per_motor_g = motor.max_thrust_g
+	airframe.hover_efficiency_g_per_w = motor.hover_efficiency_g_per_w
+	rebuild_drone_configuration("Motors swapped -> %s" % motor.display_name)
+
+
+func apply_propeller_config(prop: PropellerConfig) -> void:
+	if airframe == null or prop == null:
+		return
+	airframe.default_prop_id = prop.id
+	airframe.prop_diameter_mm = prop.diameter_mm
+	if prop.ducted:
+		airframe.prop_guards_enabled = true
+	rebuild_drone_configuration("Props swapped -> %s" % prop.display_name)
 
 
 func set_module_enabled(module_id: String, enabled: bool) -> void:

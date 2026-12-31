@@ -19,6 +19,7 @@ enum SimEnvironment {
 const GCS_HUD_SCENE: PackedScene = preload("res://scenes/ui/gcs_hud.tscn")
 const MAIN_MENU_SCENE: PackedScene = preload("res://scenes/ui/main_menu.tscn")
 const FEEDBACK_MODAL_SCENE: PackedScene = preload("res://scenes/ui/feedback_modal.tscn")
+const DESIGNER_MODAL_SCENE: PackedScene = preload("res://scenes/ui/workbench_designer_modal.tscn")
 
 var current_env: SimEnvironment = SimEnvironment.HOUSE_M1
 var world_node: Node3D
@@ -26,6 +27,7 @@ var drone: QuadcopterController
 var hud: GcsHud
 var main_menu: MainMenu
 var feedback_modal: FeedbackModal
+var designer_modal: WorkbenchDesignerModal
 var update_checker: UpdateChecker
 var main_camera: Camera3D
 
@@ -75,9 +77,34 @@ func _ready() -> void:
 	main_menu.launch_mission_requested.connect(_on_launch_mission_from_menu)
 	main_menu.environment_preview_requested.connect(_on_environment_selected)
 	main_menu.profile_selected.connect(_on_menu_profile_selected)
+	main_menu.custom_designer_requested.connect(func(tab_idx: int) -> void:
+		if designer_modal != null:
+			designer_modal.open_modal(tab_idx)
+	)
 	main_menu.feedback_requested.connect(_on_feedback_requested)
 	main_menu.help_requested.connect(func() -> void: hud.toggle_help_overlay())
 	main_menu.quit_requested.connect(func() -> void: get_tree().quit())
+
+	designer_modal = DESIGNER_MODAL_SCENE.instantiate() as WorkbenchDesignerModal
+	designer_modal.name = "WorkbenchDesignerModal"
+	add_child(designer_modal)
+	designer_modal.hardware_saved.connect(func(category: String, item_id: String) -> void:
+		if main_menu != null:
+			main_menu.reload_from_registry()
+		if drone != null:
+			if category == "motors":
+				var mt: MotorConfig = HardwareRegistry.get_motor(item_id)
+				if mt != null:
+					drone.apply_motor_config(mt)
+			elif category == "props":
+				var pr: PropellerConfig = HardwareRegistry.get_prop(item_id)
+				if pr != null:
+					drone.apply_propeller_config(pr)
+	)
+	designer_modal.hardware_deleted.connect(func(_cat: String, _id: String) -> void:
+		if main_menu != null:
+			main_menu.reload_from_registry()
+	)
 
 	feedback_modal = FEEDBACK_MODAL_SCENE.instantiate() as FeedbackModal
 	feedback_modal.name = "FeedbackModal"
@@ -301,6 +328,10 @@ func _on_dark_mode_toggled(dark: bool) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if designer_modal != null and designer_modal.is_open():
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+			designer_modal.close_modal()
+		return
 	if feedback_modal != null and feedback_modal.is_open():
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 			feedback_modal.close_modal()
