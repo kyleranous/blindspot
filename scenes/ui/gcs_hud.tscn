@@ -294,6 +294,11 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "External SITL Bridge (UDP)"
 
+[node name="ExportFieldProfileBtn" type="Button" parent="HudRoot/BayDrawer/BayVBox/BayScroll/BayScrollVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Export Field-Repair Profile (PX4 / ArduPilot)"
+
 [node name="ExportSvgBtn" type="Button" parent="HudRoot/BayDrawer/BayVBox/BayScroll/BayScrollVBox"]
 unique_name_in_owner = true
 layout_mode = 2

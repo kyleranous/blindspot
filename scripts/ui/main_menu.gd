@@ -52,6 +52,8 @@ var _hot_reload_accum_s: float = 0.0
 @onready var _shop_per_arm_rows: VBoxContainer = %ShopPerArmRows
 @onready var _shop_reset_arms_btn: Button = %ShopResetArmsBtn
 @onready var _open_designer_btn: Button = %OpenDesignerBtn
+@onready var _shop_export_profile_btn: Button = %ShopExportProfileBtn
+@onready var _shop_export_status_lbl: Label = %ShopExportStatusLbl
 @onready var _shop_payload_slider: HSlider = %ShopPayloadSlider
 @onready var _shop_payload_val: Label = %ShopPayloadVal
 @onready var _shop_trade_lbl: RichTextLabel = %ShopTradeLbl
@@ -164,6 +166,7 @@ func _connect_signals() -> void:
 	_open_designer_btn.pressed.connect(func() -> void:
 		custom_designer_requested.emit(0)
 	)
+	_shop_export_profile_btn.pressed.connect(_on_export_field_profile_pressed)
 	_shop_payload_slider.value_changed.connect(func(val: float) -> void:
 		_shop_payload_val.text = "%.0f g" % val
 		if _drone != null:
@@ -364,6 +367,25 @@ func _update_per_arm_toggle_label() -> void:
 	var arrow: String = "▾" if _shop_per_arm_box.visible else "▸"
 	var asym_tag: String = " [ASYMMETRIC]" if (_drone != null and _drone.airframe != null and _drone.airframe.has_arm_overrides()) else ""
 	_shop_per_arm_toggle.text = "%s Field Repair — Per-Arm Overrides (M1–M4)%s" % [arrow, asym_tag]
+
+
+func _on_export_field_profile_pressed() -> void:
+	if _drone == null:
+		return
+	var res: Dictionary = FieldProfileExporter.export_bundle(
+		_drone.airframe,
+		_drone.get_active_modules(),
+		_drone.last_trade_study,
+		_drone.extra_payload_g,
+		_drone.module_hardpoints
+	)
+	_shop_export_status_lbl.visible = true
+	if bool(res.get("ok", false)):
+		_shop_export_status_lbl.add_theme_color_override("font_color", Color(0.45, 0.90, 0.66))
+		_shop_export_status_lbl.text = "Exported 5 files [%s] -> %s" % [str(res["status"]), str(res["bundle_dir"])]
+	else:
+		_shop_export_status_lbl.add_theme_color_override("font_color", Color(0.98, 0.42, 0.42))
+		_shop_export_status_lbl.text = "Export failed: %s" % str(res.get("error", "unknown"))
 
 
 func _sync_shop_controls_from_drone() -> void:
