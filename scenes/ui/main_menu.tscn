@@ -313,6 +313,29 @@ layout_mode = 2
 size_flags_horizontal = 3
 clip_text = true
 
+[node name="ShopPerArmToggleBtn" type="Button" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+alignment = 0
+text = "▸ Field Repair — Per-Arm Overrides (M1–M4)"
+
+[node name="ShopPerArmBox" type="VBoxContainer" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="ShopPerArmRows" type="VBoxContainer" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox/ShopPerArmBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="ShopResetArmsBtn" type="Button" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox/ShopPerArmBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Reset All Arms to Symmetric 4x"
+
 [node name="OpenDesignerBtn" type="Button" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox"]
 unique_name_in_owner = true
 layout_mode = 2

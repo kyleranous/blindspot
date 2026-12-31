@@ -10,6 +10,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), wit
 
 _Tracked via [GitHub Milestone `0.1.4a`](https://github.com/kyleranous/blindspot/milestone/2)._
 
+### Added
+- **Per-Arm Asymmetric Propulsion Physics (`M1–M4`) & Saturation/Yaw Solver ([#9](https://github.com/kyleranous/blindspot/issues/9)):**
+  - Added [propulsion_solver.gd](scripts/core/propulsion_solver.gd) (`PropulsionSolver`) modeling individual `M1 (FR)`–`M4 (FL)` motor/prop thrust scaling, reaction yaw-torque coefficients ($k_q$), frame topology geometry (`true_x`, `wide_x`, `deadcat`, `h_frame`), exact `4×4` Control Effectiveness Matrix $B$ around the shifted 3D CG, hover equilibrium throttle/mixer solve, saturation margin, yaw bias, and automatic flight-envelope derating (`SYMMETRIC` / `ASYMMETRIC_SAFE` / `DERATED_FIELD_REPAIR` / `UNSAFE_MISMATCH`).
+  - Extended [airframe_config.gd](scripts/core/airframe_config.gd) and [trade_study_solver.gd](scripts/core/trade_study_solver.gd) with per-arm motor/prop overrides (`arm_motor_ids`, `arm_prop_ids`), per-arm mass moments in true 3D CG calculation, per-arm prop-disc clearance checks, and live mixer hover throttle/derate telemetry.
+  - Wired real `4×4` wrench allocation with physical motor thrust clamping (`allocate_wrench`), auto-derated tilt envelope, multi-topology arm rendering, and per-arm 3D prop blade count / radius / amber-magenta spare-arm highlighting in [quadcopter_controller.gd](scripts/drone/quadcopter_controller.gd), plus collapsible **`Field Repair — Per-Arm Overrides (M1–M4)`** controls in [main_menu.tscn](scenes/ui/main_menu.tscn) & [main_menu.gd](scripts/ui/main_menu.gd).
+
 ---
 
 ## [0.1.3a] — 2026-12-31

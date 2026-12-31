@@ -21,6 +21,8 @@ var _profiles: Array[Dictionary] = []
 var _profile_buttons: Array[Button] = []
 var _shop_module_checks: Dictionary = {}
 var _shop_module_hp_selects: Dictionary = {}
+var _arm_motor_selects: Array[OptionButton] = []
+var _arm_prop_selects: Array[OptionButton] = []
 var _selected_env_idx: int = 0
 var _selected_profile_idx: int = 0
 var _shop_open: bool = false
@@ -45,6 +47,10 @@ var _hot_reload_accum_s: float = 0.0
 @onready var _shop_airframe_select: OptionButton = %ShopAirframeSelect
 @onready var _shop_motor_select: OptionButton = %ShopMotorSelect
 @onready var _shop_prop_select: OptionButton = %ShopPropSelect
+@onready var _shop_per_arm_toggle: Button = %ShopPerArmToggleBtn
+@onready var _shop_per_arm_box: VBoxContainer = %ShopPerArmBox
+@onready var _shop_per_arm_rows: VBoxContainer = %ShopPerArmRows
+@onready var _shop_reset_arms_btn: Button = %ShopResetArmsBtn
 @onready var _open_designer_btn: Button = %OpenDesignerBtn
 @onready var _shop_payload_slider: HSlider = %ShopPayloadSlider
 @onready var _shop_payload_val: Label = %ShopPayloadVal
@@ -81,21 +87,28 @@ func _load_catalog_into_ui() -> void:
 	_prop_catalog = SimulatorCatalog.create_propeller_catalog()
 	_profiles = SimulatorCatalog.create_drone_profiles()
 
+	_shop_airframe_select.fit_to_longest_item = false
+	_shop_airframe_select.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_shop_airframe_select.clear()
 	for af in _airframe_presets:
 		var lbl: String = "%s [Custom]" % af.display_name if af.is_custom else af.display_name
 		_shop_airframe_select.add_item(lbl)
 
+	_shop_motor_select.fit_to_longest_item = false
+	_shop_motor_select.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_shop_motor_select.clear()
 	for mt in _motor_catalog:
 		var mlbl: String = "%s [Custom]" % mt.display_name if mt.is_custom else mt.display_name
 		_shop_motor_select.add_item(mlbl)
 
+	_shop_prop_select.fit_to_longest_item = false
+	_shop_prop_select.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_shop_prop_select.clear()
 	for pr in _prop_catalog:
 		var plbl: String = "%s [Custom]" % pr.display_name if pr.is_custom else pr.display_name
 		_shop_prop_select.add_item(plbl)
 
+	_populate_per_arm_controls()
 	_populate_profile_buttons()
 
 
@@ -139,6 +152,14 @@ func _connect_signals() -> void:
 	_shop_prop_select.item_selected.connect(func(idx: int) -> void:
 		if _drone != null and idx >= 0 and idx < _prop_catalog.size():
 			_drone.apply_propeller_config(_prop_catalog[idx])
+	)
+	_shop_per_arm_toggle.toggled.connect(func(open: bool) -> void:
+		_shop_per_arm_box.visible = open
+		_update_per_arm_toggle_label()
+	)
+	_shop_reset_arms_btn.pressed.connect(func() -> void:
+		if _drone != null:
+			_drone.reset_arm_overrides()
 	)
 	_open_designer_btn.pressed.connect(func() -> void:
 		custom_designer_requested.emit(0)
@@ -280,6 +301,71 @@ func _populate_shop_modules() -> void:
 		_shop_module_hp_selects[mod.id] = hp_sel
 
 
+func _populate_per_arm_controls() -> void:
+	for c in _shop_per_arm_rows.get_children():
+		c.queue_free()
+	_arm_motor_selects.clear()
+	_arm_prop_selects.clear()
+
+	for i in range(4):
+		var row := HBoxContainer.new()
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_theme_constant_override("separation", 4)
+
+		var lbl := Label.new()
+		lbl.custom_minimum_size = Vector2(54, 0)
+		lbl.text = PropulsionSolver.ARM_LABELS[i]
+		lbl.add_theme_font_size_override("font_size", 10)
+		lbl.add_theme_color_override("font_color", Color(0.66, 0.80, 0.92))
+
+		var m_sel := OptionButton.new()
+		m_sel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		m_sel.fit_to_longest_item = false
+		m_sel.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		m_sel.clip_text = true
+		m_sel.add_item("Default 4x", 0)
+		m_sel.set_item_metadata(0, "")
+		for mi in range(_motor_catalog.size()):
+			var mt: MotorConfig = _motor_catalog[mi]
+			m_sel.add_item(mt.display_name, mi + 1)
+			m_sel.set_item_metadata(mi + 1, mt.id)
+
+		var p_sel := OptionButton.new()
+		p_sel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		p_sel.fit_to_longest_item = false
+		p_sel.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		p_sel.clip_text = true
+		p_sel.add_item("Default 4x", 0)
+		p_sel.set_item_metadata(0, "")
+		for pi in range(_prop_catalog.size()):
+			var pr: PropellerConfig = _prop_catalog[pi]
+			p_sel.add_item(pr.display_name, pi + 1)
+			p_sel.set_item_metadata(pi + 1, pr.id)
+
+		var arm_idx: int = i
+		m_sel.item_selected.connect(func(idx: int) -> void:
+			if _drone != null:
+				_drone.set_arm_motor_override(arm_idx, str(m_sel.get_item_metadata(idx)))
+		)
+		p_sel.item_selected.connect(func(idx: int) -> void:
+			if _drone != null:
+				_drone.set_arm_prop_override(arm_idx, str(p_sel.get_item_metadata(idx)))
+		)
+
+		row.add_child(lbl)
+		row.add_child(m_sel)
+		row.add_child(p_sel)
+		_shop_per_arm_rows.add_child(row)
+		_arm_motor_selects.append(m_sel)
+		_arm_prop_selects.append(p_sel)
+
+
+func _update_per_arm_toggle_label() -> void:
+	var arrow: String = "▾" if _shop_per_arm_box.visible else "▸"
+	var asym_tag: String = " [ASYMMETRIC]" if (_drone != null and _drone.airframe != null and _drone.airframe.has_arm_overrides()) else ""
+	_shop_per_arm_toggle.text = "%s Field Repair — Per-Arm Overrides (M1–M4)%s" % [arrow, asym_tag]
+
+
 func _sync_shop_controls_from_drone() -> void:
 	if _drone == null:
 		return
@@ -295,6 +381,22 @@ func _sync_shop_controls_from_drone() -> void:
 		if _prop_catalog[i].id == _drone.airframe.default_prop_id:
 			_shop_prop_select.select(i)
 			break
+	for i in range(mini(4, _arm_motor_selects.size())):
+		var m_ovr: String = _drone.airframe.arm_motor_ids[i] if i < _drone.airframe.arm_motor_ids.size() else ""
+		var m_sel: OptionButton = _arm_motor_selects[i]
+		m_sel.select(0)
+		for idx in range(m_sel.item_count):
+			if str(m_sel.get_item_metadata(idx)) == m_ovr:
+				m_sel.select(idx)
+				break
+		var p_ovr: String = _drone.airframe.arm_prop_ids[i] if i < _drone.airframe.arm_prop_ids.size() else ""
+		var p_sel: OptionButton = _arm_prop_selects[i]
+		p_sel.select(0)
+		for idx in range(p_sel.item_count):
+			if str(p_sel.get_item_metadata(idx)) == p_ovr:
+				p_sel.select(idx)
+				break
+	_update_per_arm_toggle_label()
 	_shop_payload_slider.set_value_no_signal(_drone.extra_payload_g)
 	_shop_payload_val.text = "%.0f g" % _drone.extra_payload_g
 	for mod_id in _shop_module_checks.keys():

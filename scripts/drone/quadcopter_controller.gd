@@ -31,6 +31,7 @@ var instant_power_w: float = 16.0
 var motor_outputs: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 var is_charging_on_dock: bool = false
 var last_trade_study: Dictionary = {}
+var _last_propulsion: Dictionary = {}
 
 var _visual_root: Node3D
 var _workbench_overlay_root: Node3D
@@ -165,6 +166,7 @@ func apply_motor_config(motor: MotorConfig) -> void:
 	airframe.motor_mass_each_g = motor.mass_g
 	airframe.max_thrust_per_motor_g = motor.max_thrust_g
 	airframe.hover_efficiency_g_per_w = motor.hover_efficiency_g_per_w
+	airframe.arm_motor_ids = PackedStringArray(["", "", "", ""])
 	rebuild_drone_configuration("Motors swapped -> %s" % motor.display_name)
 
 
@@ -175,7 +177,29 @@ func apply_propeller_config(prop: PropellerConfig) -> void:
 	airframe.prop_diameter_mm = prop.diameter_mm
 	if prop.ducted:
 		airframe.prop_guards_enabled = true
+	airframe.arm_prop_ids = PackedStringArray(["", "", "", ""])
 	rebuild_drone_configuration("Props swapped -> %s" % prop.display_name)
+
+
+func set_arm_motor_override(arm_idx: int, motor_id: String) -> void:
+	if airframe == null or arm_idx < 0 or arm_idx >= 4:
+		return
+	airframe.set_arm_motor_override(arm_idx, motor_id)
+	rebuild_drone_configuration("Arm %s motor -> %s" % [PropulsionSolver.ARM_LABELS[arm_idx], motor_id if not motor_id.is_empty() else "default"])
+
+
+func set_arm_prop_override(arm_idx: int, prop_id: String) -> void:
+	if airframe == null or arm_idx < 0 or arm_idx >= 4:
+		return
+	airframe.set_arm_prop_override(arm_idx, prop_id)
+	rebuild_drone_configuration("Arm %s prop -> %s" % [PropulsionSolver.ARM_LABELS[arm_idx], prop_id if not prop_id.is_empty() else "default"])
+
+
+func reset_arm_overrides() -> void:
+	if airframe == null:
+		return
+	airframe.clear_arm_overrides()
+	rebuild_drone_configuration("Reset all 4 arms to symmetric 4x defaults")
 
 
 func set_module_enabled(module_id: String, enabled: bool) -> void:
@@ -230,6 +254,7 @@ func rebuild_drone_configuration(log_reason: String = "") -> void:
 	last_trade_study = TradeStudySolver.sweep_max_payload(airframe, active_mods, module_hardpoints)
 	var current_eval: Dictionary = TradeStudySolver.evaluate(airframe, active_mods, extra_payload_g, module_hardpoints)
 	last_trade_study["current"] = current_eval
+	_last_propulsion = current_eval.get("propulsion", {})
 
 	## Update RigidBody mass, true 3D Center of Mass (Jolt Physics), inertia tensor, & battery capacity
 	mass = maxf(float(current_eval["total_mass_g"]) / 1000.0, 0.25)
@@ -338,33 +363,69 @@ func _rebuild_airframe_meshes(active_mods: Array[DroneModuleConfig], eval_data: 
 		skid.material_override = hub_mat
 		_visual_root.add_child(skid)
 
-	## 4 X-Frame Arms (Front-Right, Rear-Left, Front-Left, Rear-Right)
-	var arm_angles_deg: Array[float] = [45.0, 135.0, 225.0, 315.0]
+	## 4 Arms (supports true_x, wide_x, deadcat, h_frame + per-arm asymmetric motors/props!)
+	var arm_tips: Array[Vector3] = PropulsionSolver.get_arm_positions_m(airframe)
+	var prop_sol: Dictionary = eval_data.get("propulsion", _last_propulsion)
+	var arms_info: Array = prop_sol.get("arms", [])
+
+	if airframe.topology == "h_frame":
+		## Longitudinal side rails + twin crossbars for H-frame chassis
+		var rail_x: float = absf(arm_tips[0].x)
+		var rail_len: float = absf(arm_tips[1].z - arm_tips[0].z)
+		for sx in [-rail_x, rail_x]:
+			var side_rail := MeshInstance3D.new()
+			var sbox := BoxMesh.new()
+			sbox.size = Vector3(arm_w, arm_h, rail_len + arm_w)
+			side_rail.mesh = sbox
+			side_rail.position = Vector3(sx, 0.0, 0.0)
+			side_rail.material_override = frame_mat
+			_visual_root.add_child(side_rail)
+		for sz in [-absf(arm_tips[0].z) * 0.48, absf(arm_tips[0].z) * 0.48]:
+			var xbar := MeshInstance3D.new()
+			var xbox := BoxMesh.new()
+			xbox.size = Vector3(rail_x * 2.0, arm_h * 0.9, arm_w)
+			xbar.mesh = xbox
+			xbar.position = Vector3(0.0, 0.0, sz)
+			xbar.material_override = frame_mat
+			_visual_root.add_child(xbar)
+
 	for i in range(4):
-		var a_rad: float = deg_to_rad(arm_angles_deg[i])
-		var dir: Vector3 = Vector3(sin(a_rad), 0.0, -cos(a_rad))
-		var tip: Vector3 = dir * arm_m
+		var tip: Vector3 = arm_tips[i]
+		var tip_len: float = maxf(tip.length(), 0.05)
+		var dir: Vector3 = tip / tip_len
+		var arm_yaw: float = atan2(dir.x, -dir.z)
 		_arm_tip_positions.append(tip)
 
-		var arm_node := MeshInstance3D.new()
-		if airframe.frame_material == "carbon_tube_16mm":
-			var tube := CylinderMesh.new()
-			tube.top_radius = arm_w * 0.5
-			tube.bottom_radius = arm_w * 0.5
-			tube.height = arm_m
-			arm_node.mesh = tube
-			arm_node.position = tip * 0.5
-			arm_node.rotation = Vector3(PI * 0.5, -a_rad, 0.0)
-		else:
-			var box := BoxMesh.new()
-			box.size = Vector3(arm_w, arm_h, arm_m)
-			arm_node.mesh = box
-			arm_node.position = tip * 0.5
-			arm_node.rotation.y = -a_rad
-		arm_node.material_override = frame_mat
-		_visual_root.add_child(arm_node)
+		var arm_info: Dictionary = arms_info[i] if i < arms_info.size() else {}
+		var arm_prop_r: float = (float(arm_info.get("prop_diam_mm", airframe.prop_diameter_mm)) / 1000.0) * 0.5
+		var arm_blades: int = clampi(int(arm_info.get("prop_blades", 3)), 2, 4)
+		var arm_ducted: bool = bool(arm_info.get("prop_ducted", false))
+		var is_spare_arm: bool = (
+			not airframe.arm_motor_ids[i].is_empty() and airframe.arm_motor_ids[i] != airframe.default_motor_id
+		) or (
+			not airframe.arm_prop_ids[i].is_empty() and airframe.arm_prop_ids[i] != airframe.default_prop_id
+		)
 
-		## Motor mount backing plate + brushless motor bell
+		if airframe.topology != "h_frame":
+			var arm_node := MeshInstance3D.new()
+			if airframe.frame_material == "carbon_tube_16mm":
+				var tube := CylinderMesh.new()
+				tube.top_radius = arm_w * 0.5
+				tube.bottom_radius = arm_w * 0.5
+				tube.height = tip_len
+				arm_node.mesh = tube
+				arm_node.position = tip * 0.5
+				arm_node.rotation = Vector3(PI * 0.5, -arm_yaw, 0.0)
+			else:
+				var box := BoxMesh.new()
+				box.size = Vector3(arm_w, arm_h, tip_len)
+				arm_node.mesh = box
+				arm_node.position = tip * 0.5
+				arm_node.rotation.y = -arm_yaw
+			arm_node.material_override = frame_mat
+			_visual_root.add_child(arm_node)
+
+		## Motor mount backing plate + brushless motor bell (highlight spare motor bell in amber-gold)
 		var motor := MeshInstance3D.new()
 		var motor_mesh := CylinderMesh.new()
 		motor_mesh.top_radius = 0.014
@@ -372,7 +433,14 @@ func _rebuild_airframe_meshes(active_mods: Array[DroneModuleConfig], eval_data: 
 		motor_mesh.height = 0.024
 		motor.mesh = motor_mesh
 		motor.position = tip + Vector3(0.0, 0.018, 0.0)
-		motor.material_override = motor_mat
+		if is_spare_arm:
+			var spare_m_mat := StandardMaterial3D.new()
+			spare_m_mat.albedo_color = Color(0.95, 0.62, 0.16)
+			spare_m_mat.metallic = 0.72
+			spare_m_mat.roughness = 0.28
+			motor.material_override = spare_m_mat
+		else:
+			motor.material_override = motor_mat
 		_visual_root.add_child(motor)
 
 		## Orientation Nav LED (Front arms = bright green, Rear arms = red)
@@ -391,36 +459,39 @@ func _rebuild_airframe_meshes(active_mods: Array[DroneModuleConfig], eval_data: 
 		led.material_override = led_mat
 		_visual_root.add_child(led)
 
-		## Spinning Propeller assembly
+		## Spinning Propeller assembly (individual per-arm radius & blade count; spare arm tinted magenta!)
 		var prop_pivot := Node3D.new()
 		prop_pivot.position = tip + Vector3(0.0, 0.034, 0.0)
 		var blade_mat := StandardMaterial3D.new()
-		blade_mat.albedo_color = Color(0.92, 0.45, 0.12) if is_front else Color(0.18, 0.20, 0.24)
-		for b in range(3):
+		if is_spare_arm:
+			blade_mat.albedo_color = Color(0.96, 0.26, 0.64)
+		else:
+			blade_mat.albedo_color = Color(0.92, 0.45, 0.12) if is_front else Color(0.18, 0.20, 0.24)
+		for b in range(arm_blades):
 			var blade := MeshInstance3D.new()
 			var bmesh := BoxMesh.new()
-			bmesh.size = Vector3(0.014, 0.003, prop_r)
+			bmesh.size = Vector3(0.014, 0.003, arm_prop_r)
 			blade.mesh = bmesh
-			var b_angle: float = (TAU / 3.0) * float(b)
+			var b_angle: float = (TAU / float(arm_blades)) * float(b)
 			blade.rotation.y = b_angle
-			blade.position = Vector3(sin(b_angle), 0.0, cos(b_angle)) * (prop_r * 0.5)
+			blade.position = Vector3(sin(b_angle), 0.0, cos(b_angle)) * (arm_prop_r * 0.5)
 			blade.material_override = blade_mat
 			prop_pivot.add_child(blade)
 		_visual_root.add_child(prop_pivot)
 		_prop_nodes.append(prop_pivot)
 
-		## Protective Prop Guard Ring
-		if airframe.prop_guards_enabled:
+		## Protective Prop Guard Ring (or per-arm cinewhoop duct)
+		if airframe.prop_guards_enabled or arm_ducted:
 			var guard := MeshInstance3D.new()
 			var torus := TorusMesh.new()
-			torus.inner_radius = prop_r + 0.006
-			torus.outer_radius = prop_r + 0.014
+			torus.inner_radius = arm_prop_r + 0.006
+			torus.outer_radius = arm_prop_r + 0.014
 			torus.rings = 24
 			torus.ring_segments = 8
 			guard.mesh = torus
 			guard.position = tip + Vector3(0.0, 0.028, 0.0)
 			var g_mat := StandardMaterial3D.new()
-			g_mat.albedo_color = Color(0.25, 0.28, 0.33)
+			g_mat.albedo_color = Color(0.75, 0.30, 0.52) if (arm_ducted and is_spare_arm) else Color(0.25, 0.28, 0.33)
 			guard.material_override = g_mat
 			_visual_root.add_child(guard)
 
@@ -633,17 +704,35 @@ func _physics_process(delta: float) -> void:
 
 
 func _apply_external_sitl_motors() -> void:
-	var max_thrust_n: float = (airframe.max_thrust_per_motor_g / 1000.0) * TradeStudySolver.GRAVITY
-	var total_force_y: float = 0.0
+	var arm_max_n: PackedFloat32Array = _last_propulsion.get("arm_max_thrust_n", PackedFloat32Array())
+	var b_mat: Array = _last_propulsion.get("effectiveness_matrix", [])
+	var fallback_n: float = (airframe.max_thrust_per_motor_g / 1000.0) * TradeStudySolver.GRAVITY
+	var thrusts := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 	for i in range(4):
 		motor_outputs[i] = sitl_bridge.last_motor_commands[i]
-		total_force_y += motor_outputs[i] * max_thrust_n
-	apply_central_force(global_basis.y * total_force_y)
+		var tmax: float = arm_max_n[i] if i < arm_max_n.size() else fallback_n
+		thrusts[i] = motor_outputs[i] * tmax
+	if b_mat.size() == 4:
+		var fy: float = 0.0
+		var tx: float = 0.0
+		var tz: float = 0.0
+		var ty: float = 0.0
+		for c in range(4):
+			fy += float(b_mat[0][c]) * thrusts[c]
+			tx += float(b_mat[1][c]) * thrusts[c]
+			tz += float(b_mat[2][c]) * thrusts[c]
+			ty += float(b_mat[3][c]) * thrusts[c]
+		apply_central_force(global_basis.y * fy)
+		apply_torque(global_basis * Vector3(tx, ty, tz))
+	else:
+		apply_central_force(global_basis.y * (thrusts[0] + thrusts[1] + thrusts[2] + thrusts[3]))
 
 
 func _run_internal_pid_and_forces(delta: float, desired_vel_xz: Vector2, target_alt: float, target_yaw: float) -> void:
 	var g: float = TradeStudySolver.GRAVITY
-	var max_total_thrust_n: float = (4.0 * airframe.max_thrust_per_motor_g / 1000.0) * g
+	var total_max_g: float = float(_last_propulsion.get("total_max_thrust_g", 4.0 * airframe.max_thrust_per_motor_g))
+	var max_total_thrust_n: float = (total_max_g / 1000.0) * g
+	var max_tilt_deg: float = clampf(float(_last_propulsion.get("max_tilt_deg", 24.0)), 8.0, 24.0)
 
 	## Altitude PID (smooth, critically damped vertical hold)
 	var alt_err: float = target_alt - global_position.y
@@ -655,10 +744,10 @@ func _run_internal_pid_and_forces(delta: float, desired_vel_xz: Vector2, target_
 	if sensor_suite.tof_altitude_m < 0.45:
 		ground_effect = 1.0 + 0.14 * (1.0 - sensor_suite.tof_altitude_m / 0.45)
 
-	## Horizontal velocity PID -> smoothly filtered acceleration & bounded body tilt (<= 24 deg)
+	## Horizontal velocity PID -> smoothly filtered acceleration & auto-derated body tilt
 	var vel_err_x: float = desired_vel_xz.x - linear_velocity.x
 	var vel_err_z: float = desired_vel_xz.y - linear_velocity.z
-	var max_horiz_acc: float = g * tan(deg_to_rad(24.0))
+	var max_horiz_acc: float = g * tan(deg_to_rad(max_tilt_deg))
 	var raw_acc_xz := Vector2(vel_err_x * 3.2, vel_err_z * 3.2)
 	if raw_acc_xz.length() > max_horiz_acc:
 		raw_acc_xz = raw_acc_xz.normalized() * max_horiz_acc
@@ -672,9 +761,6 @@ func _run_internal_pid_and_forces(delta: float, desired_vel_xz: Vector2, target_
 	var force_mag: float = minf(desired_force.length() / ground_effect, max_total_thrust_n)
 	var thrust_dir: Vector3 = desired_force.normalized()
 
-	## Apply aerodynamic thrust force
-	apply_central_force(thrust_dir * force_mag * ground_effect)
-
 	## Compute desired attitude basis matching thrust_dir (+Y) and smoothed target yaw
 	var desired_fwd: Vector3 = Vector3(-sin(_smoothed_yaw_rad), 0.0, -cos(_smoothed_yaw_rad))
 	var desired_right: Vector3 = desired_fwd.cross(thrust_dir)
@@ -685,8 +771,7 @@ func _run_internal_pid_and_forces(delta: float, desired_vel_xz: Vector2, target_
 	var ortho_fwd: Vector3 = thrust_dir.cross(desired_right).normalized()
 	var target_basis: Basis = Basis(desired_right, thrust_dir, -ortho_fwd).orthonormalized()
 
-	## Inertia-scaled, critically damped Attitude PD torque controller (zero discrete-time chatter)
-	## Natural frequency wn = 10.0 rad/s (roll/pitch) & 7.0 rad/s (yaw), damping ratio zeta = 1.0
+	## Inertia-scaled, critically damped Attitude PD+I torque controller
 	var q_cur: Quaternion = global_basis.get_rotation_quaternion().normalized()
 	var q_tgt: Quaternion = target_basis.get_rotation_quaternion().normalized()
 	var q_err: Quaternion = q_tgt * q_cur.inverse()
@@ -698,7 +783,6 @@ func _run_internal_pid_and_forces(delta: float, desired_vel_xz: Vector2, target_
 		var angle_rad: float = 2.0 * atan2(sin_half, q_err.w)
 		angle_err_world = (Vector3(q_err.x, q_err.y, q_err.z) / sin_half) * angle_rad
 
-	## Transform angle error & angular velocity into body frame to scale by principal inertia tensor
 	var inv_b: Basis = global_basis.inverse()
 	var err_local: Vector3 = inv_b * angle_err_world
 	var omega_local: Vector3 = inv_b * angular_velocity
@@ -706,7 +790,6 @@ func _run_internal_pid_and_forces(delta: float, desired_vel_xz: Vector2, target_
 	var wn_rp: float = 10.0
 	var wn_yaw: float = 7.0
 	var zeta: float = 1.05
-	## Smooth bounded attitude integral trim (adapts naturally to physical off-center CG torque!)
 	_att_integral_local = Vector3(
 		clampf(_att_integral_local.x + err_local.x * delta * 3.2, -0.35, 0.35),
 		0.0,
@@ -725,18 +808,28 @@ func _run_internal_pid_and_forces(delta: float, desired_vel_xz: Vector2, target_
 		clampf(torque_local.y, -max_t_y, max_t_y),
 		clampf(torque_local.z, -max_t_rp, max_t_rp)
 	)
-	## Real off-center CG pitch/roll lever-arm moment (thrust acts at geometric rotor center (0,0,0), offset -CG)
-	var cg_disturbance_torque_local: Vector3 = (-center_of_mass).cross(Vector3(0.0, force_mag * ground_effect, 0.0))
-	apply_torque(global_basis * (torque_local + cg_disturbance_torque_local))
 
-	## Update individual normalized motor outputs for telemetry & prop spin
-	var base_throttle: float = clampf(force_mag / maxf(max_total_thrust_n, 1.0), 0.12, 1.0)
-	var roll_mix: float = clampf(torque_local.z / maxf(max_t_rp, 0.1) * 0.18, -0.18, 0.18)
-	var pitch_mix: float = clampf(torque_local.x / maxf(max_t_rp, 0.1) * 0.18, -0.18, 0.18)
-	motor_outputs[0] = clampf(base_throttle - roll_mix + pitch_mix, 0.08, 1.0)
-	motor_outputs[1] = clampf(base_throttle + roll_mix - pitch_mix, 0.08, 1.0)
-	motor_outputs[2] = clampf(base_throttle + roll_mix + pitch_mix, 0.08, 1.0)
-	motor_outputs[3] = clampf(base_throttle - roll_mix - pitch_mix, 0.08, 1.0)
+	## Exact 4x4 per-arm control allocation with physical motor thrust saturation clamping!
+	var b_mat: Array = _last_propulsion.get("effectiveness_matrix", [])
+	var arm_max_n: PackedFloat32Array = _last_propulsion.get("arm_max_thrust_n", PackedFloat32Array())
+	if b_mat.size() == 4 and arm_max_n.size() == 4:
+		var desired_wrench := PackedFloat32Array([force_mag, torque_local.x, torque_local.z, torque_local.y])
+		var alloc: Dictionary = PropulsionSolver.allocate_wrench(b_mat, arm_max_n, desired_wrench)
+		var achieved: PackedFloat32Array = alloc["achieved_wrench"]
+		apply_central_force(thrust_dir * achieved[0] * ground_effect)
+		apply_torque(global_basis * Vector3(achieved[1], achieved[3], achieved[2]))
+		motor_outputs = alloc["motor_outputs"]
+	else:
+		apply_central_force(thrust_dir * force_mag * ground_effect)
+		var cg_disturbance_torque_local: Vector3 = (-center_of_mass).cross(Vector3(0.0, force_mag * ground_effect, 0.0))
+		apply_torque(global_basis * (torque_local + cg_disturbance_torque_local))
+		var base_throttle: float = clampf(force_mag / maxf(max_total_thrust_n, 1.0), 0.12, 1.0)
+		var roll_mix: float = clampf(torque_local.z / maxf(max_t_rp, 0.1) * 0.18, -0.18, 0.18)
+		var pitch_mix: float = clampf(torque_local.x / maxf(max_t_rp, 0.1) * 0.18, -0.18, 0.18)
+		motor_outputs[0] = clampf(base_throttle - roll_mix + pitch_mix, 0.08, 1.0)
+		motor_outputs[1] = clampf(base_throttle + roll_mix - pitch_mix, 0.08, 1.0)
+		motor_outputs[2] = clampf(base_throttle + roll_mix + pitch_mix, 0.08, 1.0)
+		motor_outputs[3] = clampf(base_throttle - roll_mix - pitch_mix, 0.08, 1.0)
 
 
 func _update_propeller_visuals(delta: float) -> void:

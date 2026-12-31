@@ -10,7 +10,8 @@ const SCHEMA_VERSION: int = 1
 @export var id: String = "cardboard_box_5in"
 @export var display_name: String = "Phase 1: Cardboard Box-Beam (5\" Class-B)"
 @export var class_profile: String = "Class-B: 5\" Recon"
-@export var frame_material: String = "cardboard_box_beam" ## cardboard_box_beam, cardboard_flat, carbon_tube_16mm
+@export var frame_material: String = "cardboard_box_beam" ## cardboard_box_beam, cardboard_flat, carbon_tube_16mm, printed_truss
+@export var topology: String = "true_x" ## true_x, wide_x, deadcat, h_frame
 @export var sort_order: int = 100
 @export var is_custom: bool = false
 @export var source_path: String = ""
@@ -36,6 +37,9 @@ const SCHEMA_VERSION: int = 1
 @export_group("Propulsion & Battery")
 @export var default_motor_id: String = "motor_2207_1950kv"
 @export var default_prop_id: String = "prop_5x43_3b"
+## Per-arm overrides for field-repair asymmetry [M1(FR), M2(RL), M3(FL), M4(RR)] (empty = default)
+@export var arm_motor_ids: PackedStringArray = PackedStringArray(["", "", "", ""])
+@export var arm_prop_ids: PackedStringArray = PackedStringArray(["", "", "", ""])
 @export var motor_kv: float = 1950.0
 @export var motor_mass_each_g: float = 34.0
 @export var max_thrust_per_motor_g: float = 950.0
@@ -67,6 +71,51 @@ func get_effective_arm_length_mm() -> float:
 
 func get_diagonal_span_mm() -> float:
 	return get_effective_arm_length_mm() * 2.0
+
+
+func get_arm_motor_id(arm_idx: int) -> String:
+	if arm_idx >= 0 and arm_idx < arm_motor_ids.size():
+		var ov: String = arm_motor_ids[arm_idx].strip_edges()
+		if not ov.is_empty():
+			return ov
+	return default_motor_id
+
+
+func get_arm_prop_id(arm_idx: int) -> String:
+	if arm_idx >= 0 and arm_idx < arm_prop_ids.size():
+		var ov: String = arm_prop_ids[arm_idx].strip_edges()
+		if not ov.is_empty():
+			return ov
+	return default_prop_id
+
+
+func set_arm_motor_override(arm_idx: int, motor_id: String) -> void:
+	if arm_motor_ids.size() < 4:
+		arm_motor_ids.resize(4)
+	if arm_idx >= 0 and arm_idx < 4:
+		arm_motor_ids[arm_idx] = "" if motor_id == default_motor_id else motor_id
+
+
+func set_arm_prop_override(arm_idx: int, prop_id: String) -> void:
+	if arm_prop_ids.size() < 4:
+		arm_prop_ids.resize(4)
+	if arm_idx >= 0 and arm_idx < 4:
+		arm_prop_ids[arm_idx] = "" if prop_id == default_prop_id else prop_id
+
+
+func clear_arm_overrides() -> void:
+	arm_motor_ids = PackedStringArray(["", "", "", ""])
+	arm_prop_ids = PackedStringArray(["", "", "", ""])
+
+
+func has_arm_overrides() -> bool:
+	for s in arm_motor_ids:
+		if not s.strip_edges().is_empty():
+			return true
+	for s in arm_prop_ids:
+		if not s.strip_edges().is_empty():
+			return true
+	return false
 
 
 func get_effective_hardpoints() -> Array[Dictionary]:
@@ -173,6 +222,12 @@ func get_area_moment_of_inertia_mm4() -> float:
 			var d_o: float = arm_width_mm
 			var d_i: float = maxf(d_o - 2.0 * wall_thickness_mm, 1.0)
 			return PI * (pow(d_o, 4.0) - pow(d_i, 4.0)) / 64.0
+		"printed_truss":
+			var bw: float = arm_width_mm
+			var bh: float = arm_height_mm
+			var bwi: float = maxf(bw - 2.0 * wall_thickness_mm, 1.5)
+			var bhi: float = maxf(bh - 2.0 * wall_thickness_mm, 1.5)
+			return ((bw * pow(bh, 3.0) - bwi * pow(bhi, 3.0)) / 12.0) * 0.78
 		_:
 			return (arm_width_mm * pow(arm_height_mm, 3.0)) / 12.0
 
@@ -184,6 +239,7 @@ func to_dict() -> Dictionary:
 		"display_name": display_name,
 		"class_profile": class_profile,
 		"frame_material": frame_material,
+		"topology": topology,
 		"sort_order": sort_order,
 		"frame_mass_g": frame_mass_g,
 		"sled_base_mass_g": sled_base_mass_g,
@@ -201,6 +257,8 @@ func to_dict() -> Dictionary:
 		"frame_color": [frame_color.r, frame_color.g, frame_color.b],
 		"default_motor_id": default_motor_id,
 		"default_prop_id": default_prop_id,
+		"arm_motor_ids": Array(arm_motor_ids),
+		"arm_prop_ids": Array(arm_prop_ids),
 		"motor_kv": motor_kv,
 		"motor_mass_each_g": motor_mass_each_g,
 		"max_thrust_per_motor_g": max_thrust_per_motor_g,
@@ -222,6 +280,7 @@ static func from_dict(d: Dictionary, p_source_path: String = "", p_is_custom: bo
 	a.display_name = str(d.get("display_name", a.id))
 	a.class_profile = str(d.get("class_profile", "Class-B: 5\" Recon"))
 	a.frame_material = str(d.get("frame_material", "cardboard_box_beam"))
+	a.topology = str(d.get("topology", "true_x"))
 	a.sort_order = int(d.get("sort_order", 100))
 	a.is_custom = p_is_custom
 	a.source_path = p_source_path
@@ -243,6 +302,16 @@ static func from_dict(d: Dictionary, p_source_path: String = "", p_is_custom: bo
 		a.frame_color = Color(float(fc[0]), float(fc[1]), float(fc[2]))
 	a.default_motor_id = str(d.get("default_motor_id", "motor_2207_1950kv"))
 	a.default_prop_id = str(d.get("default_prop_id", "prop_5x43_3b"))
+	var raw_am: Variant = d.get("arm_motor_ids", [])
+	a.arm_motor_ids = PackedStringArray(["", "", "", ""])
+	if raw_am is Array:
+		for i in range(mini(4, (raw_am as Array).size())):
+			a.arm_motor_ids[i] = str(raw_am[i])
+	var raw_ap: Variant = d.get("arm_prop_ids", [])
+	a.arm_prop_ids = PackedStringArray(["", "", "", ""])
+	if raw_ap is Array:
+		for i in range(mini(4, (raw_ap as Array).size())):
+			a.arm_prop_ids[i] = str(raw_ap[i])
 	a.motor_kv = float(d.get("motor_kv", 1950.0))
 	a.motor_mass_each_g = float(d.get("motor_mass_each_g", 34.0))
 	a.max_thrust_per_motor_g = float(d.get("max_thrust_per_motor_g", 950.0))
