@@ -9,5 +9,7 @@
 /builds/
 /exports/
 
-# Cloudflare Wrangler local cache
+# Cloudflare Wrangler & Python caches
 .wrangler/
+__pycache__/
+*.pyc

@@ -11,6 +11,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), wit
 _Tracked via [GitHub Milestone `0.1.3a`](https://github.com/kyleranous/blindspot/milestones)._
 
 ### Added
+- **Blindspot Datasheet-to-Module MCP Server (`manufacturer/` Only, [#7](https://github.com/kyleranous/blindspot/issues/7)):**
+  - Added zero-dependency Python 3.11+ stdio JSON-RPC 2.0 MCP server under [manufacturer/datasheet_mcp/](manufacturer/datasheet_mcp/README.md) (`server.py`, `registry.py`, `tests/test_server.py`) — excluded automatically from all Public Release exports.
+  - Exposes `create_module`, `create_motor`, `create_prop`, `create_frame`, `run_trade_study`, `list_hardware`, and `delete_custom_hardware`, validating against `schema_version: 1` and writing directly into Godot's `user://custom/` directory for live Workbench hot-reload.
 - **In-App Workbench Custom Sensor, Motor & Propeller Designers ([#6](https://github.com/kyleranous/blindspot/issues/6)):**
   - Added [workbench_designer_modal.tscn](scenes/ui/workbench_designer_modal.tscn) & [workbench_designer_modal.gd](scripts/ui/workbench_designer_modal.gd) with 3 dedicated tabs (**Sensor / Module**, **Motor**, **Propeller**) supporting clone/edit of existing items, blank creation, schema validation, custom deletion, and direct save to `user://custom/` with instant live Workbench hot-reload.
   - Added live **Motors (4x)** and **Propellers (4x)** dropdown selectors plus **`+ Design Custom Sensor / Motor / Prop (JSON)`** launcher in [main_menu.tscn](scenes/ui/main_menu.tscn) / [main_menu.gd](scripts/ui/main_menu.gd), wired to `QuadcopterController.apply_motor_config()` and `apply_propeller_config()` so custom propulsion immediately updates 3D geometry, T/W, prop clearance, and flight physics.
