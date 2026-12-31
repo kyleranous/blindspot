@@ -9,6 +9,9 @@ const RANCH_1F_NOBASEMENT := "res://resources/houses/ranch_1f_nobasement.tres"
 const COLONIAL_2F_NOBASEMENT := "res://resources/houses/colonial_2f_nobasement.tres"
 const COTTAGE_1F_BASEMENT := "res://resources/houses/cottage_1f_basement.tres"
 const TOWNHOUSE_2F_NARROW := "res://resources/houses/townhouse_2f_narrow.tres"
+const SPLIT_LEVEL := "res://resources/houses/split_level.tres"
+const GARAGE_WAREHOUSE := "res://resources/houses/garage_warehouse.tres"
+const L_SHAPED_RANCH := "res://resources/houses/l_shaped_ranch.tres"
 
 const ALL_TEMPLATE_PATHS: PackedStringArray = [
 	HOME_BASE_2F_BASEMENT,
@@ -16,6 +19,9 @@ const ALL_TEMPLATE_PATHS: PackedStringArray = [
 	COLONIAL_2F_NOBASEMENT,
 	COTTAGE_1F_BASEMENT,
 	TOWNHOUSE_2F_NARROW,
+	SPLIT_LEVEL,
+	GARAGE_WAREHOUSE,
+	L_SHAPED_RANCH,
 ]
 
 
@@ -31,6 +37,9 @@ static func generate_and_save_all() -> Dictionary:
 		COLONIAL_2F_NOBASEMENT: _make_colonial_2f_nobasement(),
 		COTTAGE_1F_BASEMENT: _make_cottage_1f_basement(),
 		TOWNHOUSE_2F_NARROW: _make_townhouse_2f_narrow(),
+		SPLIT_LEVEL: _make_split_level(),
+		GARAGE_WAREHOUSE: _make_garage_warehouse(),
+		L_SHAPED_RANCH: _make_l_shaped_ranch(),
 	}
 
 	var report: Dictionary = {"saved": [], "issues": {}}
@@ -645,5 +654,422 @@ static func _make_townhouse_2f_narrow() -> HouseTemplateConfig:
 				{"name": "TH_Rail_S", "pos": Vector3(3.35, f2_y + 0.52, 2.6), "size": Vector3(2.3, 1.04, 0.10)},
 			],
 		},
+	]
+	return cfg
+
+
+static func _make_split_level() -> HouseTemplateConfig:
+	var cfg := HouseTemplateConfig.new()
+	cfg.id = "split_level"
+	cfg.display_name = "Suburban Split-Level (3 Staggered Levels)"
+	cfg.description = "16m x 11m split-level home with ground walkout rec level, 7-step half-flight up to staggered main living wing, and second 7-step half-flight to upper bedroom level."
+	cfg.footprint_size = Vector2(16.0, 11.0)
+	cfg.num_floors = 3
+	cfg.has_basement = true
+	cfg.enterable = true
+	cfg.exterior_color = Color(0.62, 0.72, 0.80)
+	cfg.basement_color = Color(0.54, 0.56, 0.58)
+	cfg.interior_wall_color = Color(0.90, 0.88, 0.84)
+	cfg.floor_color = Color(0.64, 0.50, 0.36)
+	cfg.basement_floor_color = Color(0.36, 0.38, 0.40)
+	cfg.roof_color = Color(0.22, 0.24, 0.28)
+	cfg.has_gable_roof = true
+	cfg.roof_peak_height_m = 2.1
+
+	cfg.floors = [
+		{
+			"floor_index": 0,
+			"base_y": 0.0,
+			"wall_height_m": 2.95,
+			"is_basement": true,
+			"has_charging_dock": false,
+			"slabs": [
+				{"name": "EastLowerSlab", "pos": Vector3(4.0, -0.05, 0.0), "size": Vector3(8.0, 0.10, 11.0)},
+				{"name": "WestCrawlFoundation", "pos": Vector3(-4.0, 0.75, 0.0), "size": Vector3(8.0, 1.50, 11.0)},
+			],
+			"exterior_walls": [
+				{
+					"name": "Lower_S",
+					"p1": Vector2(0.0, 5.5),
+					"p2": Vector2(8.0, 5.5),
+					"openings": [
+						{"kind": "door", "offset": 2.4, "width": 2.2, "sill_y": 0.0, "head_y": 2.40, "beacon": true},
+						{"kind": "window", "offset": 6.0, "width": 2.0, "sill_y": 1.0, "head_y": 2.25, "mullions": 0},
+					],
+				},
+				{
+					"name": "Lower_N",
+					"p1": Vector2(0.0, -5.5),
+					"p2": Vector2(8.0, -5.5),
+					"openings": [
+						{"kind": "window", "offset": 2.2, "width": 2.0, "sill_y": 1.0, "head_y": 2.25, "mullions": 0},
+					],
+				},
+				{"name": "Lower_E", "p1": Vector2(8.0, -5.5), "p2": Vector2(8.0, 5.5), "openings": []},
+			],
+			"partitions": [
+				{"name": "Lower_Div", "p1": Vector2(4.6, -5.5), "p2": Vector2(4.6, -1.8)},
+			],
+			"furniture": [
+				{"name": "RecSofa", "shape": "box", "pos": Vector3(6.2, 0.45, 2.2), "size": Vector3(2.4, 0.90, 0.95), "color": Color(0.28, 0.40, 0.52)},
+				{"name": "UtilityRack", "shape": "box", "pos": Vector3(6.8, 0.85, -3.5), "size": Vector3(0.9, 1.7, 2.2), "color": Color(0.45, 0.47, 0.50)},
+			],
+			"lights": [Vector3(3.8, 2.60, 0.0)],
+		},
+		{
+			"floor_index": 1,
+			"base_y": 1.50,
+			"wall_height_m": 3.30,
+			"is_basement": false,
+			"has_charging_dock": false,
+			"slabs": [
+				{"name": "WestMainSlab", "pos": Vector3(-4.0, 1.45, 0.0), "size": Vector3(8.0, 0.10, 11.0)},
+			],
+			"exterior_walls": [
+				{
+					"name": "Mid_S",
+					"p1": Vector2(-8.0, 5.5),
+					"p2": Vector2(0.0, 5.5),
+					"openings": [
+						{"kind": "window", "offset": 4.0, "width": 3.0, "sill_y": 0.75, "head_y": 2.35, "mullions": 1},
+					],
+				},
+				{
+					"name": "Mid_N",
+					"p1": Vector2(-8.0, -5.5),
+					"p2": Vector2(0.0, -5.5),
+					"openings": [
+						{"kind": "window", "offset": 4.0, "width": 2.6, "sill_y": 0.90, "head_y": 2.35, "mullions": 1},
+					],
+				},
+				{
+					"name": "Mid_W",
+					"p1": Vector2(-8.0, -5.5),
+					"p2": Vector2(-8.0, 5.5),
+					"openings": [
+						{"kind": "window", "offset": 8.2, "width": 2.4, "sill_y": 0.85, "head_y": 2.35, "mullions": 1},
+					],
+				},
+			],
+			"partitions": [
+				{"name": "Mid_KitchenHalfWall", "p1": Vector2(-8.0, -0.8), "p2": Vector2(-4.5, -0.8), "wall_height_m": 1.4},
+			],
+			"furniture": [
+				{"name": "LivingSofa", "shape": "box", "pos": Vector3(-5.2, 1.95, 2.8), "size": Vector3(2.6, 0.90, 0.95), "color": Color(0.32, 0.48, 0.44)},
+				{"name": "KitchenIsland", "shape": "box", "pos": Vector3(-5.2, 1.96, -3.2), "size": Vector3(2.2, 0.92, 0.95), "color": Color(0.92, 0.92, 0.94)},
+			],
+			"lights": [Vector3(-4.0, 4.35, 0.0)],
+		},
+		{
+			"floor_index": 2,
+			"base_y": 3.15,
+			"wall_height_m": 3.10,
+			"is_basement": false,
+			"has_charging_dock": false,
+			"slabs": [
+				{"name": "UpperSlab_E", "pos": Vector3(5.1, 3.05, 0.0), "size": Vector3(5.8, 0.20, 11.0)},
+				{"name": "UpperSlab_SW", "pos": Vector3(1.1, 3.05, 1.95), "size": Vector3(2.2, 0.20, 7.1)},
+				{"name": "UpperSlab_NW", "pos": Vector3(1.1, 3.05, -4.95), "size": Vector3(2.2, 0.20, 1.1)},
+			],
+			"exterior_walls": [
+				{
+					"name": "Upper_S",
+					"p1": Vector2(0.0, 5.5),
+					"p2": Vector2(8.0, 5.5),
+					"openings": [
+						{"kind": "window", "offset": 4.5, "width": 2.4, "sill_y": 0.85, "head_y": 2.30, "mullions": 1},
+					],
+				},
+				{
+					"name": "Upper_N",
+					"p1": Vector2(0.0, -5.5),
+					"p2": Vector2(8.0, -5.5),
+					"openings": [
+						{"kind": "window", "offset": 4.8, "width": 2.4, "sill_y": 0.85, "head_y": 2.30, "mullions": 1},
+					],
+				},
+				{
+					"name": "Upper_E",
+					"p1": Vector2(8.0, -5.5),
+					"p2": Vector2(8.0, 5.5),
+					"openings": [
+						{"kind": "window", "offset": 5.5, "width": 2.4, "sill_y": 0.85, "head_y": 2.30, "mullions": 1},
+					],
+				},
+			],
+			"partitions": [
+				{"name": "Upper_CheekN", "p1": Vector2(0.0, -5.5), "p2": Vector2(0.0, -4.4)},
+				{"name": "Upper_CheekS", "p1": Vector2(0.0, -1.6), "p2": Vector2(0.0, 5.5)},
+			],
+			"furniture": [
+				{"name": "MasterBed", "shape": "box", "pos": Vector3(5.8, 3.50, 3.2), "size": Vector3(2.2, 0.70, 2.2), "color": Color(0.34, 0.44, 0.62)},
+				{"name": "GuestBed", "shape": "box", "pos": Vector3(5.8, 3.50, -3.2), "size": Vector3(2.0, 0.70, 2.1), "color": Color(0.56, 0.40, 0.38)},
+			],
+			"lights": [Vector3(4.5, 5.85, 0.0)],
+		},
+	]
+
+	cfg.stairwells = [
+		{
+			"name": "HalfFlight_LowerToMid",
+			"floor_index": 0,
+			"guardrail_floor_index": 1,
+			"step_count": 7,
+			"start_pos": Vector3(2.4, 0.0, 2.0),
+			"run_dir": Vector3(-1.0, 0.0, 0.0),
+			"run_length_m": 2.4,
+			"width_m": 2.0,
+			"total_rise_m": 1.50,
+			"bottom_landing_xz": Vector2(3.4, 2.0),
+			"top_landing_xz": Vector2(-1.2, 2.0),
+			"guardrails": [],
+		},
+		{
+			"name": "HalfFlight_MidToUpper",
+			"floor_index": 1,
+			"guardrail_floor_index": 2,
+			"step_count": 7,
+			"start_pos": Vector3(-0.2, 1.50, -3.0),
+			"run_dir": Vector3(1.0, 0.0, 0.0),
+			"run_length_m": 2.4,
+			"width_m": 2.2,
+			"total_rise_m": 1.65,
+			"bottom_landing_xz": Vector2(-1.4, -3.0),
+			"top_landing_xz": Vector2(3.4, -3.0),
+			"guardrails": [
+				{"name": "UpperRail_S", "pos": Vector3(1.1, 3.67, -1.6), "size": Vector3(2.2, 1.04, 0.10)},
+			],
+		},
+	]
+
+	cfg.roof_sections = [
+		{"name": "WestWingGable", "center": Vector3(-4.2, 4.80, 0.0), "width_x": 8.8, "depth_z": 11.8, "peak_h": 2.0, "ridge_along_x": false},
+		{"name": "EastUpperGable", "center": Vector3(4.2, 6.25, 0.0), "width_x": 8.8, "depth_z": 11.8, "peak_h": 2.2, "ridge_along_x": false},
+	]
+	return cfg
+
+
+static func _make_garage_warehouse() -> HouseTemplateConfig:
+	var cfg := HouseTemplateConfig.new()
+	cfg.id = "garage_warehouse"
+	cfg.display_name = "High-Bay Garage / Warehouse (Mezzanine)"
+	cfg.description = "18m x 13m clear-span high-bay warehouse (5.4m eaves) with 4.4m roll-up bay door, rear loading dock, pallet racking rows, corner shop office, and east mezzanine deck."
+	cfg.footprint_size = Vector2(18.0, 13.0)
+	cfg.num_floors = 2
+	cfg.has_basement = false
+	cfg.enterable = true
+	cfg.wall_height_m = 5.4
+	cfg.exterior_color = Color(0.58, 0.63, 0.69)
+	cfg.interior_wall_color = Color(0.76, 0.78, 0.80)
+	cfg.floor_color = Color(0.40, 0.42, 0.44)
+	cfg.roof_color = Color(0.22, 0.25, 0.29)
+	cfg.has_gable_roof = true
+	cfg.roof_peak_height_m = 1.6
+
+	cfg.floors = [
+		{
+			"floor_index": 0,
+			"base_y": 0.0,
+			"wall_height_m": 5.4,
+			"is_basement": false,
+			"has_charging_dock": false,
+			"slabs": [
+				{"name": "WarehouseSlab", "pos": Vector3(0.0, -0.05, 0.0), "size": Vector3(18.0, 0.10, 13.0)},
+			],
+			"exterior_walls": [
+				{
+					"name": "Wall_W",
+					"p1": Vector2(-9.0, -6.5),
+					"p2": Vector2(-9.0, 6.5),
+					"openings": [
+						{"kind": "door", "offset": 6.5, "width": 4.4, "sill_y": 0.0, "head_y": 3.80, "beacon": true},
+						{"kind": "door", "offset": 10.8, "width": 1.6, "sill_y": 0.0, "head_y": 2.40, "beacon": false},
+					],
+				},
+				{
+					"name": "Wall_N",
+					"p1": Vector2(-9.0, -6.5),
+					"p2": Vector2(9.0, -6.5),
+					"openings": [
+						{"kind": "window", "offset": 4.5, "width": 3.0, "sill_y": 3.4, "head_y": 4.7, "mullions": 1},
+						{"kind": "window", "offset": 13.5, "width": 3.0, "sill_y": 3.4, "head_y": 4.7, "mullions": 1},
+					],
+				},
+				{
+					"name": "Wall_S",
+					"p1": Vector2(-9.0, 6.5),
+					"p2": Vector2(9.0, 6.5),
+					"openings": [
+						{"kind": "window", "offset": 4.5, "width": 3.0, "sill_y": 3.4, "head_y": 4.7, "mullions": 1},
+						{"kind": "window", "offset": 13.5, "width": 3.0, "sill_y": 3.4, "head_y": 4.7, "mullions": 1},
+					],
+				},
+				{
+					"name": "Wall_E",
+					"p1": Vector2(9.0, -6.5),
+					"p2": Vector2(9.0, 6.5),
+					"openings": [
+						{"kind": "door", "offset": 6.5, "width": 2.8, "sill_y": 0.0, "head_y": 3.20, "beacon": true},
+					],
+				},
+			],
+			"partitions": [
+				{"name": "Office_W", "p1": Vector2(4.2, 2.0), "p2": Vector2(4.2, 4.2), "wall_height_m": 2.75},
+				{"name": "Office_N", "p1": Vector2(4.2, 2.0), "p2": Vector2(9.0, 2.0), "wall_height_m": 2.75},
+			],
+			"furniture": [
+				{"name": "Rack_NorthA", "shape": "box", "pos": Vector3(-2.5, 1.45, -5.2), "size": Vector3(5.2, 2.9, 1.1), "color": Color(0.84, 0.44, 0.14)},
+				{"name": "Rack_NorthB", "shape": "box", "pos": Vector3(4.2, 1.45, -5.2), "size": Vector3(4.4, 2.9, 1.1), "color": Color(0.84, 0.44, 0.14)},
+				{"name": "Rack_SouthA", "shape": "box", "pos": Vector3(-2.2, 1.45, 5.2), "size": Vector3(4.8, 2.9, 1.1), "color": Color(0.24, 0.42, 0.62)},
+				{"name": "HeavyWorkbench", "shape": "box", "pos": Vector3(6.6, 0.48, 5.4), "size": Vector3(3.2, 0.96, 1.0), "color": Color(0.56, 0.40, 0.26)},
+				{"name": "PalletStack", "shape": "box", "pos": Vector3(0.5, 0.60, -1.8), "size": Vector3(1.6, 1.2, 1.4), "color": Color(0.68, 0.56, 0.36)},
+				{"name": "AirCompressor", "shape": "cyl", "pos": Vector3(8.1, 0.85, -3.5), "radius": 0.42, "height": 1.7, "color": Color(0.76, 0.22, 0.20)},
+			],
+			"lights": [Vector3(-3.0, 4.9, 0.0), Vector3(4.0, 4.9, 0.0)],
+		},
+		{
+			"floor_index": 1,
+			"base_y": 2.95,
+			"wall_height_m": 2.45,
+			"is_basement": false,
+			"has_charging_dock": false,
+			"slabs": [
+				{"name": "MezzanineDeck", "pos": Vector3(6.6, 2.85, 2.25), "size": Vector3(4.8, 0.20, 8.5)},
+			],
+			"exterior_walls": [],
+			"partitions": [],
+			"furniture": [
+				{"name": "MezzDesk", "shape": "box", "pos": Vector3(7.5, 3.35, 4.2), "size": Vector3(1.8, 0.80, 0.9), "color": Color(0.46, 0.34, 0.22)},
+				{"name": "PartsCrate", "shape": "box", "pos": Vector3(7.4, 3.40, 0.4), "size": Vector3(1.4, 0.90, 1.4), "color": Color(0.52, 0.48, 0.40)},
+			],
+			"lights": [Vector3(6.6, 5.0, 3.0)],
+		},
+	]
+
+	cfg.stairwells = [
+		{
+			"name": "MezzStairs",
+			"floor_index": 0,
+			"guardrail_floor_index": 1,
+			"step_count": 12,
+			"start_pos": Vector3(5.4, 0.0, -5.4),
+			"run_dir": Vector3(0.0, 0.0, 1.0),
+			"run_length_m": 3.4,
+			"width_m": 1.6,
+			"total_rise_m": 2.95,
+			"bottom_landing_xz": Vector2(5.4, -5.9),
+			"top_landing_xz": Vector2(5.4, -1.2),
+			"guardrails": [
+				{"name": "MezzRail_W", "pos": Vector3(4.2, 3.47, 2.25), "size": Vector3(0.10, 1.04, 8.5)},
+			],
+		},
+	]
+
+	cfg.roof_sections = [
+		{"name": "WarehouseRoof", "center": Vector3(0.0, 5.40, 0.0), "width_x": 18.8, "depth_z": 13.8, "peak_h": 1.6, "ridge_along_x": true},
+	]
+	return cfg
+
+
+static func _make_l_shaped_ranch() -> HouseTemplateConfig:
+	var cfg := HouseTemplateConfig.new()
+	cfg.id = "l_shaped_ranch"
+	cfg.display_name = "L-Shaped Courtyard Ranch (1F)"
+	cfg.description = "16m x 15m non-rectangular L-footprint ranch wrapping an open 8m x 7m inner patio courtyard with cross-courtyard window sightlines and dual open doorways."
+	cfg.footprint_size = Vector2(16.0, 15.0)
+	cfg.num_floors = 1
+	cfg.has_basement = false
+	cfg.enterable = true
+	cfg.exterior_color = Color(0.86, 0.78, 0.66)
+	cfg.interior_wall_color = Color(0.92, 0.90, 0.85)
+	cfg.floor_color = Color(0.68, 0.54, 0.38)
+	cfg.roof_color = Color(0.42, 0.24, 0.20)
+	cfg.has_gable_roof = true
+	cfg.roof_peak_height_m = 2.2
+
+	cfg.floors = [
+		{
+			"floor_index": 0,
+			"base_y": 0.0,
+			"wall_height_m": 3.2,
+			"is_basement": false,
+			"has_charging_dock": false,
+			"slabs": [
+				{"name": "MainWingSlab", "pos": Vector3(0.0, -0.05, -3.5), "size": Vector3(16.0, 0.10, 8.0)},
+				{"name": "SouthWingSlab", "pos": Vector3(-4.0, -0.05, 4.0), "size": Vector3(8.0, 0.10, 7.0)},
+				{"name": "CourtyardPatio", "pos": Vector3(4.0, -0.06, 4.0), "size": Vector3(7.6, 0.06, 6.6)},
+			],
+			"exterior_walls": [
+				{
+					"name": "Wall_N",
+					"p1": Vector2(-8.0, -7.5),
+					"p2": Vector2(8.0, -7.5),
+					"openings": [
+						{"kind": "window", "offset": 3.6, "width": 2.4, "sill_y": 0.85, "head_y": 2.35, "mullions": 1},
+						{"kind": "window", "offset": 12.2, "width": 2.6, "sill_y": 0.85, "head_y": 2.35, "mullions": 1},
+					],
+				},
+				{
+					"name": "Wall_E_Main",
+					"p1": Vector2(8.0, -7.5),
+					"p2": Vector2(8.0, 0.5),
+					"openings": [
+						{"kind": "window", "offset": 4.0, "width": 2.4, "sill_y": 0.85, "head_y": 2.35, "mullions": 1},
+					],
+				},
+				{
+					"name": "Wall_Courtyard_N",
+					"p1": Vector2(0.0, 0.5),
+					"p2": Vector2(8.0, 0.5),
+					"openings": [
+						{"kind": "door", "offset": 2.4, "width": 2.4, "sill_y": 0.0, "head_y": 2.44, "beacon": true},
+						{"kind": "window", "offset": 6.0, "width": 2.2, "sill_y": 0.80, "head_y": 2.35, "mullions": 1},
+					],
+				},
+				{
+					"name": "Wall_Courtyard_W",
+					"p1": Vector2(0.0, 0.5),
+					"p2": Vector2(0.0, 7.5),
+					"openings": [
+						{"kind": "window", "offset": 3.6, "width": 2.4, "sill_y": 0.80, "head_y": 2.35, "mullions": 1},
+					],
+				},
+				{
+					"name": "Wall_S_Wing",
+					"p1": Vector2(-8.0, 7.5),
+					"p2": Vector2(0.0, 7.5),
+					"openings": [
+						{"kind": "door", "offset": 4.0, "width": 2.2, "sill_y": 0.0, "head_y": 2.44, "beacon": true},
+					],
+				},
+				{
+					"name": "Wall_W_Full",
+					"p1": Vector2(-8.0, -7.5),
+					"p2": Vector2(-8.0, 7.5),
+					"openings": [
+						{"kind": "window", "offset": 3.5, "width": 2.2, "sill_y": 0.85, "head_y": 2.35, "mullions": 1},
+						{"kind": "window", "offset": 11.2, "width": 2.2, "sill_y": 0.85, "head_y": 2.35, "mullions": 1},
+					],
+				},
+			],
+			"partitions": [
+				{"name": "Part_EastSuite_A", "p1": Vector2(0.0, -7.5), "p2": Vector2(0.0, -4.4)},
+				{"name": "Part_EastSuite_B", "p1": Vector2(0.0, -1.8), "p2": Vector2(0.0, 0.5)},
+				{"name": "Part_SouthWing", "p1": Vector2(-8.0, 0.5), "p2": Vector2(-5.0, 0.5)},
+			],
+			"furniture": [
+				{"name": "CourtyardTable", "shape": "box", "pos": Vector3(4.0, 0.38, 4.0), "size": Vector3(1.8, 0.76, 1.2), "color": Color(0.46, 0.34, 0.24)},
+				{"name": "MainSofa", "shape": "box", "pos": Vector3(-4.2, 0.45, -4.8), "size": Vector3(2.8, 0.90, 0.95), "color": Color(0.28, 0.44, 0.52)},
+				{"name": "KitchenIsland", "shape": "box", "pos": Vector3(4.4, 0.46, -3.5), "size": Vector3(2.4, 0.92, 1.0), "color": Color(0.92, 0.92, 0.94)},
+				{"name": "DenBed", "shape": "box", "pos": Vector3(-5.6, 0.35, 4.4), "size": Vector3(2.1, 0.70, 2.2), "color": Color(0.56, 0.38, 0.36)},
+			],
+			"lights": [Vector3(-3.0, 2.85, -3.0), Vector3(4.0, 2.85, -3.5), Vector3(-4.0, 2.85, 3.8)],
+		},
+	]
+	cfg.stairwells = []
+
+	cfg.roof_sections = [
+		{"name": "MainWingRoof", "center": Vector3(0.0, 3.20, -3.5), "width_x": 16.8, "depth_z": 8.8, "peak_h": 2.2, "ridge_along_x": true},
+		{"name": "SouthWingRoof", "center": Vector3(-4.0, 3.20, 4.0), "width_x": 8.8, "depth_z": 7.8, "peak_h": 2.2, "ridge_along_x": false},
 	]
 	return cfg

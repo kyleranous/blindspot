@@ -30,6 +30,10 @@ extends Resource
 @export var roof_peak_height_m: float = 2.4
 @export var ridge_along_x: bool = true
 @export var roof_overhang_m: float = 0.4
+## Optional multi-wing/stepped roof sections (for Split-Level & L-Shaped footprints).
+## Each dict: {"center": Vector3(x, base_y, z), "width_x": 10.0, "depth_z": 10.0,
+##             "peak_h": 2.2, "ridge_along_x": true, "flat": false, "color": Color(...)}
+@export var roof_sections: Array[Dictionary] = []
 
 @export_group("Floor & Architectural Definitions")
 ## Each floor Dictionary:

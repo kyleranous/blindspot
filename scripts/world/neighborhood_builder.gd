@@ -211,6 +211,24 @@ func _build_enterable_template_houses() -> void:
 			"pos": Vector3(40.0, 0.0, 34.5),
 			"yaw": PI,
 		},
+		{
+			"name": "EnterableHouse6_SplitLevel",
+			"template_path": HouseTemplateLibrary.SPLIT_LEVEL,
+			"pos": Vector3(-26.0, 0.0, 34.5),
+			"yaw": PI,
+		},
+		{
+			"name": "EnterableHouse7_GarageWarehouse",
+			"template_path": HouseTemplateLibrary.GARAGE_WAREHOUSE,
+			"pos": Vector3(42.0, 0.0, -25.0),
+			"yaw": 0.0,
+		},
+		{
+			"name": "EnterableHouse8_LShapedRanch",
+			"template_path": HouseTemplateLibrary.L_SHAPED_RANCH,
+			"pos": Vector3(61.0, 0.0, 0.5),
+			"yaw": 0.0,
+		},
 	]
 
 	for lot in lots:
@@ -247,11 +265,17 @@ func _build_enterable_template_houses() -> void:
 	_add_visual_box(lot_props, "H4_Driveway", Vector3(-28.5, 0.004, 9.15), Vector3(3.8, 0.04, 8.3), drive_mat)
 	## House 5 Urban Townhouse front driveway -> Maple Ave (rotated 180 deg, door at x=42.0, z=27.5)
 	_add_visual_box(lot_props, "H5_Driveway", Vector3(42.0, 0.004, 24.6), Vector3(3.6, 0.04, 5.8), drive_mat)
+	## House 6 Split-Level walkout driveway -> Maple Ave (rotated 180 deg, door at x=-28.4, z=29.0)
+	_add_visual_box(lot_props, "H6_Driveway", Vector3(-28.4, 0.004, 25.35), Vector3(3.8, 0.04, 7.3), drive_mat)
+	## House 7 High-Bay Garage / Warehouse wide apron -> Oak Ln (bay door at x=33.0, z=-25.0)
+	_add_visual_box(lot_props, "H7_WarehouseApron", Vector3(29.25, 0.004, -25.0), Vector3(7.5, 0.04, 6.2), drive_mat)
+	## House 8 L-Shaped Courtyard Ranch front driveway -> Maple Ave (door at x=57.0, z=8.0)
+	_add_visual_box(lot_props, "H8_Driveway", Vector3(57.0, 0.004, 10.65), Vector3(3.8, 0.04, 5.5), drive_mat)
 
 
 func _build_neighbor_houses() -> void:
-	## 9 Varied Non-Enterable Neighbor Houses along Maple Ave & Oak Ln
-	## (Remaining 5 lots are occupied by our enterable `.tres` ModularHouseInstance homes!)
+	## 6 Varied Non-Enterable Neighbor Houses along Maple Ave & Oak Ln
+	## (Remaining 8 lots are occupied by all 8 enterable `.tres` ModularHouseInstance archetypes!)
 	var neighbors := Node3D.new()
 	neighbors.name = "NeighborHouses"
 	add_child(neighbors)
@@ -259,15 +283,12 @@ func _build_neighbor_houses() -> void:
 	var specs: Array[Dictionary] = [
 		## Along Maple Ave North side (West of Cedar Cottage)
 		{"name": "Nb_MapleNW2_2F_Base",   "pos": Vector2(-48.0, 0.0), "size": Vector2(15.0, 12.0), "floors": 2, "basement": true,  "col": Color(0.78, 0.72, 0.64), "roof": Color(0.30, 0.25, 0.22), "drive_dir": Vector2(0, 1)},
-		## Along Maple Ave South side (West of Enterable Ranch)
-		{"name": "Nb_MapleSW1_2F_NoBase", "pos": Vector2(-26.0, 34.5), "size": Vector2(14.0, 12.0), "floors": 2, "basement": false, "col": Color(0.58, 0.68, 0.78), "roof": Color(0.22, 0.24, 0.28), "drive_dir": Vector2(0, -1)},
+		## Along Maple Ave South side (West of Split-Level)
 		{"name": "Nb_MapleSW2_1F_Base",   "pos": Vector2(-48.0, 34.5), "size": Vector2(15.0, 11.0), "floors": 1, "basement": true,  "col": Color(0.72, 0.44, 0.38), "roof": Color(0.26, 0.24, 0.24), "drive_dir": Vector2(0, -1)},
-		## Along Maple Ave East of Oak Ln (East of Colonial & Townhouse)
+		## Along Maple Ave East of Oak Ln (East of Townhouse)
 		{"name": "Nb_MapleSE2_1F_NoBase", "pos": Vector2(61.0, 34.5), "size": Vector2(14.0, 11.0), "floors": 1, "basement": false, "col": Color(0.84, 0.78, 0.66), "roof": Color(0.34, 0.28, 0.24), "drive_dir": Vector2(0, -1)},
-		{"name": "Nb_MapleNE2_2F_Base",   "pos": Vector2(61.0, 1.0),  "size": Vector2(14.0, 12.0), "floors": 2, "basement": true,  "col": Color(0.68, 0.72, 0.60), "roof": Color(0.24, 0.25, 0.26), "drive_dir": Vector2(0, 1)},
 		## Along Oak Ln North
 		{"name": "Nb_OakNW_1F_NoBase",    "pos": Vector2(2.0, -25.0),  "size": Vector2(13.0, 11.0), "floors": 1, "basement": false, "col": Color(0.72, 0.78, 0.82), "roof": Color(0.28, 0.30, 0.34), "drive_dir": Vector2(1, 0)},
-		{"name": "Nb_OakNE_2F_Base",      "pos": Vector2(40.0, -25.0), "size": Vector2(14.0, 12.0), "floors": 2, "basement": true,  "col": Color(0.76, 0.56, 0.44), "roof": Color(0.25, 0.22, 0.20), "drive_dir": Vector2(-1, 0)},
 		## Along Oak Ln South
 		{"name": "Nb_OakSW_2F_NoBase",    "pos": Vector2(2.0, 54.0),   "size": Vector2(14.0, 11.0), "floors": 2, "basement": false, "col": Color(0.88, 0.84, 0.70), "roof": Color(0.28, 0.26, 0.24), "drive_dir": Vector2(1, 0)},
 		{"name": "Nb_OakSE_1F_Base",      "pos": Vector2(40.0, 54.0),  "size": Vector2(14.0, 11.0), "floors": 1, "basement": true,  "col": Color(0.74, 0.74, 0.72), "roof": Color(0.22, 0.24, 0.26), "drive_dir": Vector2(-1, 0)},
@@ -376,7 +397,7 @@ func _build_street_trees_lamps_and_cars() -> void:
 	_add_parked_car(props, "Car_1", Vector3(-11.0, 0.0, 14.8), 0.0, Color(0.22, 0.36, 0.56))
 	_add_parked_car(props, "Car_2", Vector3(36.0, 0.0, 20.1), PI, Color(0.66, 0.20, 0.20))
 	_add_parked_car(props, "Car_3", Vector3(19.0, 0.0, -8.0), PI * 0.5, Color(0.76, 0.78, 0.80))
-	_add_parked_car(props, "Car_4", Vector3(-26.0, 0.0, 26.8), PI * 0.5, Color(0.24, 0.28, 0.26))
+	_add_parked_car(props, "Car_4", Vector3(-35.0, 0.0, 20.1), PI, Color(0.24, 0.28, 0.26))
 
 
 func _add_parked_car(parent: Node3D, c_name: String, pos: Vector3, rot_y: float, col: Color) -> void:

@@ -1,0 +1,183 @@
+[gd_resource type="Resource" script_class="HouseTemplateConfig" format=3 uid="uid://phsf57pss65n"]
+
+[ext_resource type="Script" uid="uid://mdw1ulluoiap" path="res://scripts/world/house_template_config.gd" id="1_mujse"]
+
+[resource]
+script = ExtResource("1_mujse")
+id = "l_shaped_ranch"
+display_name = "L-Shaped Courtyard Ranch (1F)"
+description = "16m x 15m non-rectangular L-footprint ranch wrapping an open 8m x 7m inner patio courtyard with cross-courtyard window sightlines and dual open doorways."
+footprint_size = Vector2(16, 15)
+exterior_color = Color(0.86, 0.78, 0.66, 1)
+interior_wall_color = Color(0.92, 0.9, 0.85, 1)
+floor_color = Color(0.68, 0.54, 0.38, 1)
+roof_color = Color(0.42, 0.24, 0.2, 1)
+roof_peak_height_m = 2.2
+roof_sections = Array[Dictionary]([{
+"center": Vector3(0, 3.2, -3.5),
+"depth_z": 8.8,
+"name": "MainWingRoof",
+"peak_h": 2.2,
+"ridge_along_x": true,
+"width_x": 16.8
+}, {
+"center": Vector3(-4, 3.2, 4),
+"depth_z": 7.8,
+"name": "SouthWingRoof",
+"peak_h": 2.2,
+"ridge_along_x": false,
+"width_x": 8.8
+}])
+floors = Array[Dictionary]([{
+"base_y": 0.0,
+"exterior_walls": [{
+"name": "Wall_N",
+"openings": [{
+"head_y": 2.35,
+"kind": "window",
+"mullions": 1,
+"offset": 3.6,
+"sill_y": 0.85,
+"width": 2.4
+}, {
+"head_y": 2.35,
+"kind": "window",
+"mullions": 1,
+"offset": 12.2,
+"sill_y": 0.85,
+"width": 2.6
+}],
+"p1": Vector2(-8, -7.5),
+"p2": Vector2(8, -7.5)
+}, {
+"name": "Wall_E_Main",
+"openings": [{
+"head_y": 2.35,
+"kind": "window",
+"mullions": 1,
+"offset": 4.0,
+"sill_y": 0.85,
+"width": 2.4
+}],
+"p1": Vector2(8, -7.5),
+"p2": Vector2(8, 0.5)
+}, {
+"name": "Wall_Courtyard_N",
+"openings": [{
+"beacon": true,
+"head_y": 2.44,
+"kind": "door",
+"offset": 2.4,
+"sill_y": 0.0,
+"width": 2.4
+}, {
+"head_y": 2.35,
+"kind": "window",
+"mullions": 1,
+"offset": 6.0,
+"sill_y": 0.8,
+"width": 2.2
+}],
+"p1": Vector2(0, 0.5),
+"p2": Vector2(8, 0.5)
+}, {
+"name": "Wall_Courtyard_W",
+"openings": [{
+"head_y": 2.35,
+"kind": "window",
+"mullions": 1,
+"offset": 3.6,
+"sill_y": 0.8,
+"width": 2.4
+}],
+"p1": Vector2(0, 0.5),
+"p2": Vector2(0, 7.5)
+}, {
+"name": "Wall_S_Wing",
+"openings": [{
+"beacon": true,
+"head_y": 2.44,
+"kind": "door",
+"offset": 4.0,
+"sill_y": 0.0,
+"width": 2.2
+}],
+"p1": Vector2(-8, 7.5),
+"p2": Vector2(0, 7.5)
+}, {
+"name": "Wall_W_Full",
+"openings": [{
+"head_y": 2.35,
+"kind": "window",
+"mullions": 1,
+"offset": 3.5,
+"sill_y": 0.85,
+"width": 2.2
+}, {
+"head_y": 2.35,
+"kind": "window",
+"mullions": 1,
+"offset": 11.2,
+"sill_y": 0.85,
+"width": 2.2
+}],
+"p1": Vector2(-8, -7.5),
+"p2": Vector2(-8, 7.5)
+}],
+"floor_index": 0,
+"furniture": [{
+"color": Color(0.46, 0.34, 0.24, 1),
+"name": "CourtyardTable",
+"pos": Vector3(4, 0.38, 4),
+"shape": "box",
+"size": Vector3(1.8, 0.76, 1.2)
+}, {
+"color": Color(0.28, 0.44, 0.52, 1),
+"name": "MainSofa",
+"pos": Vector3(-4.2, 0.45, -4.8),
+"shape": "box",
+"size": Vector3(2.8, 0.9, 0.95)
+}, {
+"color": Color(0.92, 0.92, 0.94, 1),
+"name": "KitchenIsland",
+"pos": Vector3(4.4, 0.46, -3.5),
+"shape": "box",
+"size": Vector3(2.4, 0.92, 1)
+}, {
+"color": Color(0.56, 0.38, 0.36, 1),
+"name": "DenBed",
+"pos": Vector3(-5.6, 0.35, 4.4),
+"shape": "box",
+"size": Vector3(2.1, 0.7, 2.2)
+}],
+"has_charging_dock": false,
+"is_basement": false,
+"lights": [Vector3(-3, 2.85, -3), Vector3(4, 2.85, -3.5), Vector3(-4, 2.85, 3.8)],
+"partitions": [{
+"name": "Part_EastSuite_A",
+"p1": Vector2(0, -7.5),
+"p2": Vector2(0, -4.4)
+}, {
+"name": "Part_EastSuite_B",
+"p1": Vector2(0, -1.8),
+"p2": Vector2(0, 0.5)
+}, {
+"name": "Part_SouthWing",
+"p1": Vector2(-8, 0.5),
+"p2": Vector2(-5, 0.5)
+}],
+"slabs": [{
+"name": "MainWingSlab",
+"pos": Vector3(0, -0.05, -3.5),
+"size": Vector3(16, 0.1, 8)
+}, {
+"name": "SouthWingSlab",
+"pos": Vector3(-4, -0.05, 4),
+"size": Vector3(8, 0.1, 7)
+}, {
+"name": "CourtyardPatio",
+"pos": Vector3(4, -0.06, 4),
+"size": Vector3(7.6, 0.06, 6.6)
+}],
+"wall_height_m": 3.2
+}])

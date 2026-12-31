@@ -34,6 +34,7 @@ func build_from_template(cfg: HouseTemplateConfig) -> void:
 	for fl in template.floors:
 		var f_idx: int = int(fl.get("floor_index", 0))
 		var base_y: float = float(fl.get("base_y", 0.0))
+		var fl_wall_h: float = float(fl.get("wall_height_m", wall_h))
 		var is_basement: bool = bool(fl.get("is_basement", false))
 
 		var f_root := Node3D.new()
@@ -55,13 +56,15 @@ func build_from_template(cfg: HouseTemplateConfig) -> void:
 
 		for ew in (fl.get("exterior_walls", []) as Array):
 			var openings: Array = ew.get("openings", [])
+			var ew_h: float = float(ew.get("wall_height_m", fl_wall_h))
 			if openings.is_empty():
-				_add_wall(f_root, str(ew.get("name", "ExtWall")), ew["p1"], ew["p2"], base_y, wall_h, wall_t, ext_mat)
+				_add_wall(f_root, str(ew.get("name", "ExtWall")), ew["p1"], ew["p2"], base_y, ew_h, wall_t, ext_mat)
 			else:
-				_add_wall_with_openings(f_root, str(ew.get("name", "ExtWall")), ew["p1"], ew["p2"], base_y, wall_h, wall_t, ext_mat, openings)
+				_add_wall_with_openings(f_root, str(ew.get("name", "ExtWall")), ew["p1"], ew["p2"], base_y, ew_h, wall_t, ext_mat, openings)
 
 		for part in (fl.get("partitions", []) as Array):
-			_add_wall(f_root, str(part.get("name", "Partition")), part["p1"], part["p2"], base_y, wall_h, wall_t, int_mat)
+			var p_h: float = float(part.get("wall_height_m", fl_wall_h))
+			_add_wall(f_root, str(part.get("name", "Partition")), part["p1"], part["p2"], base_y, p_h, wall_t, int_mat)
 
 		for furn in (fl.get("furniture", []) as Array):
 			var f_col: Color = furn.get("color", Color(0.55, 0.45, 0.35))
@@ -79,34 +82,58 @@ func build_from_template(cfg: HouseTemplateConfig) -> void:
 	var top_rail_parent: Node3D = _floor_roots[1] if _floor_roots.size() > 1 else base_stair_parent
 	var rail_mat := _mat(Color(0.22, 0.24, 0.28), 0.40, 0.55)
 	for st in template.stairwells:
+		var stair_floor_idx: int = clampi(int(st.get("floor_index", 0)), 0, maxi(0, _floor_roots.size() - 1))
+		var stair_parent: Node3D = _floor_roots[stair_floor_idx] if not _floor_roots.is_empty() else self
 		_build_staircase_run(
-			base_stair_parent,
+			stair_parent,
 			st["start_pos"],
 			st["run_dir"],
 			float(st.get("run_length_m", 4.9)),
 			float(st.get("width_m", 2.4)),
-			float(st.get("total_rise_m", template.wall_height_m + template.slab_thickness_m))
+			float(st.get("total_rise_m", template.wall_height_m + template.slab_thickness_m)),
+			int(st.get("step_count", 14))
 		)
+		var rail_floor_idx: int = clampi(int(st.get("guardrail_floor_index", 1)), 0, maxi(0, _floor_roots.size() - 1))
+		var rail_parent: Node3D = _floor_roots[rail_floor_idx] if _floor_roots.size() > 1 else top_rail_parent
 		for gr in (st.get("guardrails", []) as Array):
-			_add_static_box(top_rail_parent, str(gr.get("name", "StairRail")), gr["pos"], gr["size"], rail_mat)
+			_add_static_box(rail_parent, str(gr.get("name", "StairRail")), gr["pos"], gr["size"], rail_mat)
 
-	## Roof Assembly
+	## Roof Assembly (supports multi-wing/stepped roof_sections for Split-Level & L-Shaped footprints!)
 	_roof_root = Node3D.new()
 	_roof_root.name = "Roof"
 	add_child(_roof_root)
-	var top_y: float = float(template.num_floors) * template.wall_height_m + float(maxi(0, template.num_floors - 1)) * template.slab_thickness_m
-	if template.has_gable_roof:
-		_add_gable_roof(
-			_roof_root,
-			Vector3(0.0, top_y, 0.0),
-			template.footprint_size.x + template.roof_overhang_m * 2.0,
-			template.footprint_size.y + template.roof_overhang_m * 2.0,
-			template.roof_peak_height_m,
-			template.roof_color,
-			template.ridge_along_x
-		)
+	if not template.roof_sections.is_empty():
+		for rs in template.roof_sections:
+			var r_center: Vector3 = rs["center"]
+			var r_wx: float = float(rs["width_x"])
+			var r_dz: float = float(rs["depth_z"])
+			var r_col: Color = rs.get("color", template.roof_color)
+			if bool(rs.get("flat", false)):
+				_add_static_box(_roof_root, str(rs.get("name", "FlatRoofSec")), r_center + Vector3(0.0, 0.1, 0.0), Vector3(r_wx, 0.2, r_dz), _mat(r_col, 0.90, 0.0))
+			else:
+				_add_gable_roof(
+					_roof_root,
+					r_center,
+					r_wx,
+					r_dz,
+					float(rs.get("peak_h", template.roof_peak_height_m)),
+					r_col,
+					bool(rs.get("ridge_along_x", true))
+				)
 	else:
-		_add_static_box(_roof_root, "FlatRoof", Vector3(0.0, top_y + 0.1, 0.0), Vector3(template.footprint_size.x, 0.2, template.footprint_size.y), _mat(template.roof_color, 0.90, 0.0))
+		var top_y: float = float(template.num_floors) * template.wall_height_m + float(maxi(0, template.num_floors - 1)) * template.slab_thickness_m
+		if template.has_gable_roof:
+			_add_gable_roof(
+				_roof_root,
+				Vector3(0.0, top_y, 0.0),
+				template.footprint_size.x + template.roof_overhang_m * 2.0,
+				template.footprint_size.y + template.roof_overhang_m * 2.0,
+				template.roof_peak_height_m,
+				template.roof_color,
+				template.ridge_along_x
+			)
+		else:
+			_add_static_box(_roof_root, "FlatRoof", Vector3(0.0, top_y + 0.1, 0.0), Vector3(template.footprint_size.x, 0.2, template.footprint_size.y), _mat(template.roof_color, 0.90, 0.0))
 
 	## Bake static opaque boxes & cylinders inside each floor root into MultiMeshInstance3D (preserves floor cutaways!)
 	for i in range(_floor_roots.size()):
@@ -368,14 +395,14 @@ func _build_charging_dock_pad(parent: Node3D, base_pos: Vector3) -> void:
 	parent.add_child(ring)
 
 
-func _build_staircase_run(parent: Node3D, start_pos: Vector3, run_dir: Vector3, run_len: float, stair_w: float, total_rise: float) -> void:
-	var step_count: int = 14
-	var step_depth: float = run_len / float(step_count)
-	var step_rise: float = total_rise / float(step_count)
+func _build_staircase_run(parent: Node3D, start_pos: Vector3, run_dir: Vector3, run_len: float, stair_w: float, total_rise: float, step_count: int = 14) -> void:
+	var steps: int = maxi(step_count, 3)
+	var step_depth: float = run_len / float(steps)
+	var step_rise: float = total_rise / float(steps)
 	var tread_mat := _mat(Color(0.62, 0.46, 0.30), 0.72, 0.0)
 	var riser_mat := _mat(Color(0.46, 0.44, 0.42), 0.85, 0.0)
 	var is_along_z: bool = absf(run_dir.z) > 0.5
-	for i in range(step_count):
+	for i in range(steps):
 		var top_y: float = float(i + 1) * step_rise
 		var p: Vector3 = start_pos + run_dir * ((float(i) + 0.5) * step_depth)
 		var sz: Vector3 = Vector3(stair_w, top_y, step_depth + 0.01) if is_along_z else Vector3(step_depth + 0.01, top_y, stair_w)

@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), wit
 _Tracked via [GitHub Milestone `0.1.3a`](https://github.com/kyleranous/blindspot/milestones)._
 
 ### Added
+- **3 New Reusable `.tres` Building Templates ([#8](https://github.com/kyleranous/blindspot/issues/8)):**
+  - Extended [house_template_config.gd](scripts/world/house_template_config.gd) & [modular_house_instance.gd](scripts/world/modular_house_instance.gd) with optional per-floor `wall_height_m`, per-stairwell `step_count` (7-step half-flights), and multi-wing/stepped `roof_sections`.
+  - Authored and validated 3 new `.tres` archetypes under `resources/houses/` via [house_template_library.gd](scripts/world/house_template_library.gd): `split_level.tres` (3 staggered levels + dual 7-step half-flights + stepped gable roof), `garage_warehouse.tres` (5.4 m high-bay clear-span shop + 4.4 m roll-up bay door + pallet racking + east mezzanine), and `l_shaped_ranch.tres` (non-rectangular L-footprint + open 8×7 m inner courtyard + intersecting gable roofs) — `0` wall-window overlap issues across all 8 templates.
+  - Wired all 3 new archetypes live into [neighborhood_builder.gd](scripts/world/neighborhood_builder.gd) (8 enterable buildings total, `223` draw calls, `1.06 ms` physics).
 - **Blindspot Datasheet-to-Module MCP Server (`manufacturer/` Only, [#7](https://github.com/kyleranous/blindspot/issues/7)):**
   - Added zero-dependency Python 3.11+ stdio JSON-RPC 2.0 MCP server under [manufacturer/datasheet_mcp/](manufacturer/datasheet_mcp/README.md) (`server.py`, `registry.py`, `tests/test_server.py`) — excluded automatically from all Public Release exports.
   - Exposes `create_module`, `create_motor`, `create_prop`, `create_frame`, `run_trade_study`, `list_hardware`, and `delete_custom_hardware`, validating against `schema_version: 1` and writing directly into Godot's `user://custom/` directory for live Workbench hot-reload.

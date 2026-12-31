@@ -1,0 +1,202 @@
+[gd_resource type="Resource" script_class="HouseTemplateConfig" format=3 uid="uid://bqka4ygfh024t"]
+
+[ext_resource type="Script" uid="uid://mdw1ulluoiap" path="res://scripts/world/house_template_config.gd" id="1_66ijs"]
+
+[resource]
+script = ExtResource("1_66ijs")
+id = "garage_warehouse"
+display_name = "High-Bay Garage / Warehouse (Mezzanine)"
+description = "18m x 13m clear-span high-bay warehouse (5.4m eaves) with 4.4m roll-up bay door, rear loading dock, pallet racking rows, corner shop office, and east mezzanine deck."
+footprint_size = Vector2(18, 13)
+num_floors = 2
+wall_height_m = 5.4
+exterior_color = Color(0.58, 0.63, 0.69, 1)
+interior_wall_color = Color(0.76, 0.78, 0.8, 1)
+floor_color = Color(0.4, 0.42, 0.44, 1)
+roof_color = Color(0.22, 0.25, 0.29, 1)
+roof_peak_height_m = 1.6
+roof_sections = Array[Dictionary]([{
+"center": Vector3(0, 5.4, 0),
+"depth_z": 13.8,
+"name": "WarehouseRoof",
+"peak_h": 1.6,
+"ridge_along_x": true,
+"width_x": 18.8
+}])
+floors = Array[Dictionary]([{
+"base_y": 0.0,
+"exterior_walls": [{
+"name": "Wall_W",
+"openings": [{
+"beacon": true,
+"head_y": 3.8,
+"kind": "door",
+"offset": 6.5,
+"sill_y": 0.0,
+"width": 4.4
+}, {
+"beacon": false,
+"head_y": 2.4,
+"kind": "door",
+"offset": 10.8,
+"sill_y": 0.0,
+"width": 1.6
+}],
+"p1": Vector2(-9, -6.5),
+"p2": Vector2(-9, 6.5)
+}, {
+"name": "Wall_N",
+"openings": [{
+"head_y": 4.7,
+"kind": "window",
+"mullions": 1,
+"offset": 4.5,
+"sill_y": 3.4,
+"width": 3.0
+}, {
+"head_y": 4.7,
+"kind": "window",
+"mullions": 1,
+"offset": 13.5,
+"sill_y": 3.4,
+"width": 3.0
+}],
+"p1": Vector2(-9, -6.5),
+"p2": Vector2(9, -6.5)
+}, {
+"name": "Wall_S",
+"openings": [{
+"head_y": 4.7,
+"kind": "window",
+"mullions": 1,
+"offset": 4.5,
+"sill_y": 3.4,
+"width": 3.0
+}, {
+"head_y": 4.7,
+"kind": "window",
+"mullions": 1,
+"offset": 13.5,
+"sill_y": 3.4,
+"width": 3.0
+}],
+"p1": Vector2(-9, 6.5),
+"p2": Vector2(9, 6.5)
+}, {
+"name": "Wall_E",
+"openings": [{
+"beacon": true,
+"head_y": 3.2,
+"kind": "door",
+"offset": 6.5,
+"sill_y": 0.0,
+"width": 2.8
+}],
+"p1": Vector2(9, -6.5),
+"p2": Vector2(9, 6.5)
+}],
+"floor_index": 0,
+"furniture": [{
+"color": Color(0.84, 0.44, 0.14, 1),
+"name": "Rack_NorthA",
+"pos": Vector3(-2.5, 1.45, -5.2),
+"shape": "box",
+"size": Vector3(5.2, 2.9, 1.1)
+}, {
+"color": Color(0.84, 0.44, 0.14, 1),
+"name": "Rack_NorthB",
+"pos": Vector3(4.2, 1.45, -5.2),
+"shape": "box",
+"size": Vector3(4.4, 2.9, 1.1)
+}, {
+"color": Color(0.24, 0.42, 0.62, 1),
+"name": "Rack_SouthA",
+"pos": Vector3(-2.2, 1.45, 5.2),
+"shape": "box",
+"size": Vector3(4.8, 2.9, 1.1)
+}, {
+"color": Color(0.56, 0.4, 0.26, 1),
+"name": "HeavyWorkbench",
+"pos": Vector3(6.6, 0.48, 5.4),
+"shape": "box",
+"size": Vector3(3.2, 0.96, 1)
+}, {
+"color": Color(0.68, 0.56, 0.36, 1),
+"name": "PalletStack",
+"pos": Vector3(0.5, 0.6, -1.8),
+"shape": "box",
+"size": Vector3(1.6, 1.2, 1.4)
+}, {
+"color": Color(0.76, 0.22, 0.2, 1),
+"height": 1.7,
+"name": "AirCompressor",
+"pos": Vector3(8.1, 0.85, -3.5),
+"radius": 0.42,
+"shape": "cyl"
+}],
+"has_charging_dock": false,
+"is_basement": false,
+"lights": [Vector3(-3, 4.9, 0), Vector3(4, 4.9, 0)],
+"partitions": [{
+"name": "Office_W",
+"p1": Vector2(4.2, 2),
+"p2": Vector2(4.2, 4.2),
+"wall_height_m": 2.75
+}, {
+"name": "Office_N",
+"p1": Vector2(4.2, 2),
+"p2": Vector2(9, 2),
+"wall_height_m": 2.75
+}],
+"slabs": [{
+"name": "WarehouseSlab",
+"pos": Vector3(0, -0.05, 0),
+"size": Vector3(18, 0.1, 13)
+}],
+"wall_height_m": 5.4
+}, {
+"base_y": 2.95,
+"exterior_walls": [],
+"floor_index": 1,
+"furniture": [{
+"color": Color(0.46, 0.34, 0.22, 1),
+"name": "MezzDesk",
+"pos": Vector3(7.5, 3.35, 4.2),
+"shape": "box",
+"size": Vector3(1.8, 0.8, 0.9)
+}, {
+"color": Color(0.52, 0.48, 0.4, 1),
+"name": "PartsCrate",
+"pos": Vector3(7.4, 3.4, 0.4),
+"shape": "box",
+"size": Vector3(1.4, 0.9, 1.4)
+}],
+"has_charging_dock": false,
+"is_basement": false,
+"lights": [Vector3(6.6, 5, 3)],
+"partitions": [],
+"slabs": [{
+"name": "MezzanineDeck",
+"pos": Vector3(6.6, 2.85, 2.25),
+"size": Vector3(4.8, 0.2, 8.5)
+}],
+"wall_height_m": 2.45
+}])
+stairwells = Array[Dictionary]([{
+"bottom_landing_xz": Vector2(5.4, -5.9),
+"floor_index": 0,
+"guardrail_floor_index": 1,
+"guardrails": [{
+"name": "MezzRail_W",
+"pos": Vector3(4.2, 3.47, 2.25),
+"size": Vector3(0.1, 1.04, 8.5)
+}],
+"name": "MezzStairs",
+"run_dir": Vector3(0, 0, 1),
+"run_length_m": 3.4,
+"start_pos": Vector3(5.4, 0, -5.4),
+"step_count": 12,
+"top_landing_xz": Vector2(5.4, -1.2),
+"total_rise_m": 2.95,
+"width_m": 1.6
+}])

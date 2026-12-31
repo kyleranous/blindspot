@@ -331,7 +331,7 @@ func _update_env_cards(env_idx: int) -> void:
 		1:
 			_env_details_lbl.text = (
 				"[b][color=#38bdf8]Two-Street Suburban Neighborhood[/color][/b]\n"
-				+ "Indoor-to-outdoor hybrid testing across Maple Ave & Oak Ln with 5 enterable homes (1F/2F, basement, cottage, townhouse & slab-on-grade), 9 varied neighbor houses, street trees, lamps, and parked cars."
+				+ "Indoor-to-outdoor hybrid testing across Maple Ave & Oak Ln with 8 enterable buildings (Home Base, Ranch, Colonial, Cottage, Townhouse, Split-Level, High-Bay Garage/Warehouse & L-Shaped Courtyard Ranch), street trees, lamps, and parked cars."
 			)
 		2:
 			_env_details_lbl.text = (
