@@ -36,6 +36,8 @@ var _last_propulsion: Dictionary = {}
 var _visual_root: Node3D
 var _workbench_overlay_root: Node3D
 var _workbench_overlays_visible: bool = false
+var stress_heatmap_mode: int = 0 ## 0 = Off, 1 = 2.5G Maneuver, 2 = 5.0G Crash
+var _imported_cad_mesh: ArrayMesh = null
 var _prop_nodes: Array[Node3D] = []
 var _arm_tip_positions: Array[Vector3] = []
 var _collision_shape: CollisionShape3D
@@ -100,6 +102,16 @@ func set_workbench_overlays_visible(vis: bool) -> void:
 	_workbench_overlays_visible = vis
 	if _workbench_overlay_root != null:
 		_workbench_overlay_root.visible = vis
+
+
+func set_stress_heatmap_mode(mode: int) -> void:
+	stress_heatmap_mode = clampi(mode, 0, 2)
+	rebuild_drone_configuration("Stress heatmap -> %s" % (["OFF", "2.5G Maneuver", "5.0G Crash"][stress_heatmap_mode]))
+
+
+func set_imported_cad_preview(mesh: ArrayMesh) -> void:
+	_imported_cad_mesh = mesh
+	rebuild_drone_configuration("CAD preview mesh %s" % ("loaded" if mesh != null else "cleared"))
 
 
 func get_module_hardpoint(module_id: String) -> String:
@@ -533,6 +545,32 @@ func _rebuild_airframe_meshes(active_mods: Array[DroneModuleConfig], eval_data: 
 			f_mat.roughness = 0.15
 			face.material_override = f_mat
 			_visual_root.add_child(face)
+
+	## Live 3D Structural Stress Heatmap overlay (2.5G Maneuver or 5.0G Crash)
+	if stress_heatmap_mode > 0:
+		var load_g: float = 5.0 if stress_heatmap_mode == 2 else 2.5
+		var total_m_g: float = float(eval_data.get("total_mass_g", mass * 1000.0))
+		var fea: Dictionary = FrameCadEngine.analyze_frame(airframe, total_m_g, load_g)
+		var hm_inst := MeshInstance3D.new()
+		hm_inst.name = "StressHeatmapMesh"
+		hm_inst.mesh = FrameCadEngine.build_stress_heatmap_mesh(airframe, fea)
+		hm_inst.material_override = FrameCadEngine.create_heatmap_material()
+		_visual_root.add_child(hm_inst)
+
+	## Optional Imported External CAD Mesh Overlay (.step / .dxf / .stl / .obj)
+	if _imported_cad_mesh != null:
+		var cad_inst := MeshInstance3D.new()
+		cad_inst.name = "ImportedCadPreview"
+		cad_inst.mesh = _imported_cad_mesh
+		var cad_mat := StandardMaterial3D.new()
+		cad_mat.albedo_color = Color(0.22, 0.88, 0.98, 0.45)
+		cad_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		cad_mat.emission_enabled = true
+		cad_mat.emission = Color(0.18, 0.78, 0.95)
+		cad_mat.emission_energy_multiplier = 0.65
+		cad_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		cad_inst.material_override = cad_mat
+		_visual_root.add_child(cad_inst)
 
 	## Workbench-only hardpoint slot pads & live 3D CG marker
 	_workbench_overlay_root = Node3D.new()

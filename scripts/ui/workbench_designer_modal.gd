@@ -16,6 +16,9 @@ const CAPABILITY_LIST: PackedStringArray = [
 ]
 const SENSOR_KINDS: PackedStringArray = ["rgbd_3d", "lidar_2d", "mmwave_rf"]
 const GLASS_MODES: PackedStringArray = ["specular", "rf_reflect", "transparent"]
+const TOPOLOGIES: PackedStringArray = ["true_x", "wide_x", "deadcat", "h_frame"]
+const CROSS_SECTIONS: PackedStringArray = ["cardboard_box_beam", "cardboard_flat", "carbon_tube_16mm", "printed_truss"]
+const HEATMAP_MODES: PackedStringArray = ["Off", "2.5G Maneuver", "5.0G Crash"]
 
 @onready var _close_btn: Button = %CloseBtn
 @onready var _cancel_btn: Button = %CancelBtn
@@ -25,7 +28,11 @@ const GLASS_MODES: PackedStringArray = ["specular", "rf_reflect", "transparent"]
 @onready var _mod_root: VBoxContainer = %ModuleFormRoot
 @onready var _motor_root: VBoxContainer = %MotorFormRoot
 @onready var _prop_root: VBoxContainer = %PropFormRoot
+@onready var _frame_root: VBoxContainer = %FrameFormRoot
 @onready var _status_lbl: Label = %StatusLbl
+
+var _drone: QuadcopterController
+var _cad_file_dialog: FileDialog
 
 ## Module form controls
 var _m_existing: OptionButton
@@ -88,25 +95,64 @@ var _pr_rpm: SpinBox
 var _pr_ducted: CheckBox
 var _pr_notes: LineEdit
 
+## Frame CAD form controls
+var _fr_existing: OptionButton
+var _fr_del_btn: Button
+var _fr_id: LineEdit
+var _fr_name: LineEdit
+var _fr_topo: OptionButton
+var _fr_xsec: OptionButton
+var _fr_mat_preset: OptionButton
+var _fr_arm_len: SpinBox
+var _fr_arm_w: SpinBox
+var _fr_arm_h: SpinBox
+var _fr_wall_t: SpinBox
+var _fr_rib_sp: SpinBox
+var _fr_e_mpa: SpinBox
+var _fr_yield_mpa: SpinBox
+var _fr_mass_g: SpinBox
+var _fr_color: ColorPickerButton
+var _fr_guards: CheckBox
+var _fr_heatmap: OptionButton
+var _fr_fea_lbl: RichTextLabel
+var _fr_density: float = 0.45
+
 
 func _ready() -> void:
 	_tabs.set_tab_title(0, "Sensor / Module")
 	_tabs.set_tab_title(1, "Motor")
 	_tabs.set_tab_title(2, "Propeller")
+	_tabs.set_tab_title(3, "Frame CAD")
 	_close_btn.pressed.connect(close_modal)
 	_cancel_btn.pressed.connect(close_modal)
 	_save_btn.pressed.connect(_on_save_pressed)
 	_open_folder_btn.pressed.connect(func() -> void:
 		OS.shell_open(HardwareRegistry.get_custom_root_global_path())
 	)
+	_cad_file_dialog = FileDialog.new()
+	_cad_file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	_cad_file_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	_cad_file_dialog.title = "Import External CAD (.step / .stp / .dxf / .dwg / .stl / .obj)"
+	_cad_file_dialog.filters = PackedStringArray([
+		"*.step,*.stp,*.dxf,*.dwg,*.stl,*.obj ; CAD Files (STEP/DXF/DWG/STL/OBJ)",
+	])
+	_cad_file_dialog.file_selected.connect(_on_cad_file_selected)
+	add_child(_cad_file_dialog)
 	_build_module_form()
 	_build_motor_form()
 	_build_prop_form()
+	_build_frame_form()
+
+
+func bind_drone(drone: QuadcopterController) -> void:
+	_drone = drone
 
 
 func open_modal(initial_tab: int = 0) -> void:
 	_refresh_existing_dropdowns()
-	_tabs.current_tab = clampi(initial_tab, 0, 2)
+	_tabs.current_tab = clampi(initial_tab, 0, 3)
+	if initial_tab == 3 and _drone != null and _drone.airframe != null:
+		_load_airframe_into_form(_drone.airframe)
 	_set_status("", Color(0.70, 0.80, 0.90))
 	visible = true
 
@@ -153,6 +199,18 @@ func _refresh_existing_dropdowns() -> void:
 		_pr_existing.set_item_metadata(idx, pr.id)
 		idx += 1
 	_pr_del_btn.disabled = true
+
+	if _fr_existing != null:
+		_fr_existing.clear()
+		_fr_existing.add_item("-- Clone / Edit Existing Frame --", 0)
+		_fr_existing.set_item_metadata(0, "")
+		idx = 1
+		for fr in HardwareRegistry.get_frames():
+			var tag: String = " [Custom]" if fr.is_custom else ""
+			_fr_existing.add_item("%s%s" % [fr.display_name, tag], idx)
+			_fr_existing.set_item_metadata(idx, fr.id)
+			idx += 1
+		_fr_del_btn.disabled = true
 
 
 func _build_module_form() -> void:
@@ -340,6 +398,138 @@ func _build_prop_form() -> void:
 	_pr_notes = _add_line(grid, "Notes", "Custom propeller profile")
 
 
+func _build_frame_form() -> void:
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 6)
+	_fr_existing = OptionButton.new()
+	_fr_existing.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_fr_existing.fit_to_longest_item = false
+	_fr_existing.clip_text = true
+	_fr_existing.item_selected.connect(_on_load_frame_selected)
+	var new_btn := Button.new()
+	new_btn.text = "New Blank"
+	new_btn.pressed.connect(_reset_frame_form)
+	_fr_del_btn = Button.new()
+	_fr_del_btn.text = "Delete Custom"
+	_fr_del_btn.disabled = true
+	_fr_del_btn.pressed.connect(func() -> void: _delete_custom("frames", _fr_id.text.strip_edges()))
+	bar.add_child(_fr_existing)
+	bar.add_child(new_btn)
+	bar.add_child(_fr_del_btn)
+	_frame_root.add_child(bar)
+
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 5)
+	_frame_root.add_child(grid)
+
+	_fr_id = _add_line(grid, "ID (slug) *", "frame_custom_deadcat")
+	_fr_name = _add_line(grid, "Display Name *", "Custom Deadcat 5\" CAD")
+	_fr_topo = _add_opt(grid, "Topology", TOPOLOGIES)
+	_fr_xsec = _add_opt(grid, "Cross-Section", CROSS_SECTIONS)
+
+	var mat_names := PackedStringArray()
+	for mp in FrameCadEngine.MATERIAL_PRESETS:
+		mat_names.append(str(mp["name"]))
+	_fr_mat_preset = _add_opt(grid, "Material Preset", mat_names)
+	_fr_mat_preset.item_selected.connect(_on_material_preset_selected)
+
+	_fr_heatmap = _add_opt(grid, "3D Stress Map", HEATMAP_MODES)
+	_fr_heatmap.item_selected.connect(func(idx: int) -> void:
+		if _drone != null:
+			_drone.set_stress_heatmap_mode(idx)
+		_refresh_frame_fea_live()
+	)
+
+	_fr_arm_len = _add_spin(grid, "Arm Length (mm)", 70.0, 420.0, 1.0, 140.0)
+	_fr_arm_w = _add_spin(grid, "Arm Width (mm)", 6.0, 60.0, 0.5, 25.0)
+	_fr_arm_h = _add_spin(grid, "Arm Height (mm)", 3.0, 50.0, 0.5, 22.0)
+	_fr_wall_t = _add_spin(grid, "Wall Thick (mm)", 0.8, 12.0, 0.2, 3.0)
+	_fr_rib_sp = _add_spin(grid, "Rib Spacing (mm)", 15.0, 120.0, 5.0, 40.0)
+	_fr_e_mpa = _add_spin(grid, "Modulus E (MPa)", 50.0, 200000.0, 50.0, 950.0)
+	_fr_yield_mpa = _add_spin(grid, "Yield (MPa)", 2.0, 1000.0, 1.0, 12.0)
+	_fr_mass_g = _add_spin(grid, "Frame Mass (g)", 20.0, 1500.0, 5.0, 115.0)
+
+	var col_lbl := Label.new()
+	col_lbl.text = "Frame Color"
+	col_lbl.add_theme_font_size_override("font_size", 10)
+	grid.add_child(col_lbl)
+	_fr_color = ColorPickerButton.new()
+	_fr_color.color = Color(0.76, 0.59, 0.38)
+	_fr_color.edit_alpha = false
+	grid.add_child(_fr_color)
+
+	var g_lbl := Label.new()
+	g_lbl.text = "Prop Guards"
+	g_lbl.add_theme_font_size_override("font_size", 10)
+	grid.add_child(g_lbl)
+	_fr_guards = CheckBox.new()
+	_fr_guards.text = "Include Guards"
+	_fr_guards.button_pressed = true
+	grid.add_child(_fr_guards)
+
+	for sb in [_fr_arm_len, _fr_arm_w, _fr_arm_h, _fr_wall_t, _fr_rib_sp, _fr_e_mpa, _fr_yield_mpa, _fr_mass_g]:
+		sb.value_changed.connect(func(_v: float) -> void: _refresh_frame_fea_live())
+	_fr_topo.item_selected.connect(func(_i: int) -> void: _refresh_frame_fea_live())
+	_fr_xsec.item_selected.connect(func(_i: int) -> void: _refresh_frame_fea_live())
+
+	_frame_root.add_child(_section_lbl("LIVE STRUCTURAL FEA & 3D PREVIEW"))
+	_fr_fea_lbl = RichTextLabel.new()
+	_fr_fea_lbl.bbcode_enabled = true
+	_fr_fea_lbl.fit_content = true
+	_fr_fea_lbl.custom_minimum_size = Vector2(0, 56)
+	_fr_fea_lbl.add_theme_font_size_override("normal_font_size", 11)
+	_frame_root.add_child(_fr_fea_lbl)
+
+	var preview_row := HBoxContainer.new()
+	preview_row.add_theme_constant_override("separation", 6)
+	var auto_mass_btn := Button.new()
+	auto_mass_btn.text = "Auto-Calc Mass"
+	auto_mass_btn.pressed.connect(func() -> void:
+		var af: AirframeConfig = _build_preview_airframe()
+		_fr_mass_g.value = FrameCadEngine.estimate_frame_mass_g(af, _fr_density)
+		_refresh_frame_fea_live()
+	)
+	var apply_live_btn := Button.new()
+	apply_live_btn.text = "Preview on 3D Drone"
+	apply_live_btn.pressed.connect(_apply_frame_preview_to_drone)
+	preview_row.add_child(auto_mass_btn)
+	preview_row.add_child(apply_live_btn)
+	_frame_root.add_child(preview_row)
+
+	_frame_root.add_child(_section_lbl("CAD EXPORT (2D LASER / 3D PRINT -> user://exports/cad/)"))
+	var exp_row := HBoxContainer.new()
+	exp_row.add_theme_constant_override("separation", 6)
+	for fmt in ["SVG", "DXF", "STL", "OBJ"]:
+		var b := Button.new()
+		b.text = "Export %s" % fmt
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var fmt_code: String = fmt
+		b.pressed.connect(func() -> void: _on_export_cad_pressed(fmt_code))
+		exp_row.add_child(b)
+	_frame_root.add_child(exp_row)
+
+	_frame_root.add_child(_section_lbl("EXTERNAL CAD IMPORT (.step / .stp / .dxf / .dwg / .stl / .obj)"))
+	var imp_row := HBoxContainer.new()
+	imp_row.add_theme_constant_override("separation", 6)
+	var imp_btn := Button.new()
+	imp_btn.text = "Import External CAD File..."
+	imp_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	imp_btn.pressed.connect(func() -> void: _cad_file_dialog.popup_centered(Vector2i(760, 480)))
+	var clr_btn := Button.new()
+	clr_btn.text = "Clear CAD Overlay"
+	clr_btn.pressed.connect(func() -> void:
+		if _drone != null:
+			_drone.set_imported_cad_preview(null)
+		_set_status("Cleared imported 3D CAD overlay.", Color(0.70, 0.80, 0.90))
+	)
+	imp_row.add_child(imp_btn)
+	imp_row.add_child(clr_btn)
+	_frame_root.add_child(imp_row)
+	_refresh_frame_fea_live()
+
+
 func _on_load_module_selected(idx: int) -> void:
 	var mid: String = str(_m_existing.get_item_metadata(idx))
 	if mid.is_empty():
@@ -469,9 +659,12 @@ func _on_save_pressed() -> void:
 	elif tab == 1:
 		category = "motors"
 		payload = _collect_motor_payload()
-	else:
+	elif tab == 2:
 		category = "props"
 		payload = _collect_prop_payload()
+	else:
+		category = "frames"
+		payload = _collect_frame_payload()
 
 	var res: Dictionary = HardwareRegistry.save_custom_item(category, payload)
 	if bool(res.get("ok", false)):
@@ -613,6 +806,148 @@ func _collect_prop_payload() -> Dictionary:
 		"max_rpm": _pr_rpm.value,
 		"notes": _pr_notes.text.strip_edges(),
 	}
+
+
+func _on_load_frame_selected(idx: int) -> void:
+	var fid: String = str(_fr_existing.get_item_metadata(idx))
+	if fid.is_empty():
+		return
+	var af: AirframeConfig = HardwareRegistry.get_frame(fid)
+	if af == null:
+		return
+	_load_airframe_into_form(af)
+
+
+func _load_airframe_into_form(af: AirframeConfig) -> void:
+	_fr_id.text = af.id if af.is_custom else (af.id + "_cad")
+	_fr_name.text = af.display_name if af.is_custom else (af.display_name + " (CAD)")
+	_select_opt_text(_fr_topo, af.topology)
+	_select_opt_text(_fr_xsec, af.frame_material)
+	_fr_arm_len.value = af.get_effective_arm_length_mm()
+	_fr_arm_w.value = af.arm_width_mm
+	_fr_arm_h.value = af.arm_height_mm
+	_fr_wall_t.value = af.wall_thickness_mm
+	_fr_rib_sp.value = af.rib_spacing_mm
+	_fr_e_mpa.value = af.youngs_modulus_mpa
+	_fr_yield_mpa.value = af.yield_stress_mpa
+	_fr_mass_g.value = af.frame_mass_g
+	_fr_color.color = af.frame_color
+	_fr_guards.button_pressed = af.prop_guards_enabled
+	if _drone != null:
+		_fr_heatmap.select(clampi(_drone.stress_heatmap_mode, 0, 2))
+	_fr_del_btn.disabled = not af.is_custom
+	_refresh_frame_fea_live()
+
+
+func _reset_frame_form() -> void:
+	_fr_existing.select(0)
+	_fr_id.text = "frame_custom_deadcat"
+	_fr_name.text = "Custom Deadcat 5\" CAD"
+	_fr_topo.select(2)
+	_fr_xsec.select(3)
+	_fr_arm_len.value = 145.0
+	_fr_arm_w.value = 18.0
+	_fr_arm_h.value = 16.0
+	_fr_wall_t.value = 2.4
+	_fr_del_btn.disabled = true
+	_refresh_frame_fea_live()
+
+
+func _on_material_preset_selected(idx: int) -> void:
+	if idx < 0 or idx >= FrameCadEngine.MATERIAL_PRESETS.size():
+		return
+	var mp: Dictionary = FrameCadEngine.MATERIAL_PRESETS[idx]
+	_fr_e_mpa.value = float(mp["e_mpa"])
+	_fr_yield_mpa.value = float(mp["yield_mpa"])
+	_fr_density = float(mp["density"])
+	_fr_color.color = mp["color"] as Color
+	var af: AirframeConfig = _build_preview_airframe()
+	_fr_mass_g.value = FrameCadEngine.estimate_frame_mass_g(af, _fr_density)
+	_refresh_frame_fea_live()
+
+
+func _build_preview_airframe() -> AirframeConfig:
+	var base: AirframeConfig = _drone.airframe.duplicate(true) as AirframeConfig if (_drone != null and _drone.airframe != null) else AirframeConfig.new()
+	base.id = _fr_id.text.strip_edges().to_lower()
+	base.display_name = _fr_name.text.strip_edges()
+	base.topology = TOPOLOGIES[clampi(_fr_topo.selected, 0, TOPOLOGIES.size() - 1)]
+	base.frame_material = CROSS_SECTIONS[clampi(_fr_xsec.selected, 0, CROSS_SECTIONS.size() - 1)]
+	base.arm_length_mm = _fr_arm_len.value
+	base.arm_width_mm = _fr_arm_w.value
+	base.arm_height_mm = _fr_arm_h.value
+	base.wall_thickness_mm = _fr_wall_t.value
+	base.rib_spacing_mm = _fr_rib_sp.value
+	base.youngs_modulus_mpa = _fr_e_mpa.value
+	base.yield_stress_mpa = _fr_yield_mpa.value
+	base.frame_mass_g = _fr_mass_g.value
+	base.frame_color = _fr_color.color
+	base.prop_guards_enabled = _fr_guards.button_pressed
+	return base
+
+
+func _collect_frame_payload() -> Dictionary:
+	var af: AirframeConfig = _build_preview_airframe()
+	var d: Dictionary = af.to_dict()
+	d["schema_version"] = 1
+	d["sort_order"] = 5
+	return d
+
+
+func _refresh_frame_fea_live() -> void:
+	if _fr_fea_lbl == null:
+		return
+	var af: AirframeConfig = _build_preview_airframe()
+	var load_g: float = 5.0 if (_fr_heatmap != null and _fr_heatmap.selected == 2) else 2.5
+	var mass_g: float = _drone.mass * 1000.0 if _drone != null else 900.0
+	var fea: Dictionary = FrameCadEngine.analyze_frame(af, mass_g, load_g)
+	var sf_col: String = "#4ade80" if bool(fea["structural_pass"]) else "#f87171"
+	var freq_col: String = "#4ade80" if bool(fea["resonance_ok"]) else "#fbbf24"
+	var peak_pct: float = float(fea["peak_utilization"]) * 100.0
+	_fr_fea_lbl.text = (
+		"[color=%s][b]%.1fG FEA:[/b] Defl [b]%.2f mm[/b] | SF [b]%.2f[/b] | Peak Root Stress [b]%.1f MPa[/b] (%.0f%% yield)[/color]\n" % [
+			sf_col, load_g, float(fea["tip_deflection_mm"]), float(fea["safety_factor"]), float(fea["root_stress_mpa"]), peak_pct
+		]
+		+ "[color=%s]Torsion Twist: [b]%.2f°[/b] | Nat Freq: [b]%.1f Hz[/b] (%s) | Inertia I=%.0f mm⁴[/color]" % [
+			freq_col, float(fea["twist_deg"]), float(fea["natural_freq_hz"]),
+			"CLEAR >45Hz" if bool(fea["resonance_ok"]) else "RESONANCE RISK <45Hz",
+			float(fea["inertia_mm4"])
+		]
+	)
+
+
+func _apply_frame_preview_to_drone() -> void:
+	if _drone == null:
+		return
+	var af: AirframeConfig = _build_preview_airframe()
+	_drone.set_airframe(af)
+	_drone.set_stress_heatmap_mode(_fr_heatmap.selected)
+	_set_status("Applied live CAD preview (%s / %s) to 3D drone!" % [af.topology, af.frame_material], Color(0.36, 0.94, 0.58))
+
+
+func _on_export_cad_pressed(fmt_code: String) -> void:
+	var af: AirframeConfig = _build_preview_airframe()
+	var res: Dictionary = {}
+	match fmt_code:
+		"SVG": res = FrameCadEngine.export_svg_2d(af)
+		"DXF": res = FrameCadEngine.export_dxf_2d(af)
+		"STL": res = FrameCadEngine.export_stl_3d(af)
+		"OBJ": res = FrameCadEngine.export_obj_3d(af)
+	if bool(res.get("ok", false)):
+		_set_status("Exported %s -> %s" % [fmt_code, str(res.get("path", ""))], Color(0.36, 0.94, 0.58))
+	else:
+		_set_status("Export %s failed: %s" % [fmt_code, str(res.get("error", "unknown"))], Color(0.98, 0.52, 0.44))
+
+
+func _on_cad_file_selected(file_path: String) -> void:
+	var res: Dictionary = FrameCadEngine.import_cad_file(file_path)
+	if bool(res.get("ok", false)):
+		_fr_arm_len.value = float(res.get("suggested_arm_mm", _fr_arm_len.value))
+		if _drone != null and res.get("mesh", null) is ArrayMesh:
+			_drone.set_imported_cad_preview(res["mesh"] as ArrayMesh)
+		_refresh_frame_fea_live()
+		_set_status(str(res.get("summary", "Imported CAD!")), Color(0.36, 0.94, 0.58))
+	else:
+		_set_status(str(res.get("error", "CAD import failed")), Color(0.98, 0.62, 0.36))
 
 
 func _section_lbl(text_str: String) -> Label:

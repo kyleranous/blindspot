@@ -52,6 +52,8 @@ var _hot_reload_accum_s: float = 0.0
 @onready var _shop_per_arm_rows: VBoxContainer = %ShopPerArmRows
 @onready var _shop_reset_arms_btn: Button = %ShopResetArmsBtn
 @onready var _open_designer_btn: Button = %OpenDesignerBtn
+@onready var _open_frame_cad_btn: Button = %OpenFrameCadBtn
+@onready var _shop_heatmap_select: OptionButton = %ShopHeatmapSelect
 @onready var _shop_export_profile_btn: Button = %ShopExportProfileBtn
 @onready var _shop_export_status_lbl: Label = %ShopExportStatusLbl
 @onready var _shop_payload_slider: HSlider = %ShopPayloadSlider
@@ -110,6 +112,13 @@ func _load_catalog_into_ui() -> void:
 		var plbl: String = "%s [Custom]" % pr.display_name if pr.is_custom else pr.display_name
 		_shop_prop_select.add_item(plbl)
 
+	_shop_heatmap_select.fit_to_longest_item = false
+	_shop_heatmap_select.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_shop_heatmap_select.clear()
+	_shop_heatmap_select.add_item("Stress Map: Off", 0)
+	_shop_heatmap_select.add_item("Stress: 2.5G Flight", 1)
+	_shop_heatmap_select.add_item("Stress: 5.0G Crash", 2)
+
 	_populate_per_arm_controls()
 	_populate_profile_buttons()
 
@@ -165,6 +174,13 @@ func _connect_signals() -> void:
 	)
 	_open_designer_btn.pressed.connect(func() -> void:
 		custom_designer_requested.emit(0)
+	)
+	_open_frame_cad_btn.pressed.connect(func() -> void:
+		custom_designer_requested.emit(3)
+	)
+	_shop_heatmap_select.item_selected.connect(func(idx: int) -> void:
+		if _drone != null:
+			_drone.set_stress_heatmap_mode(idx)
 	)
 	_shop_export_profile_btn.pressed.connect(_on_export_field_profile_pressed)
 	_shop_payload_slider.value_changed.connect(func(val: float) -> void:
@@ -419,6 +435,8 @@ func _sync_shop_controls_from_drone() -> void:
 				p_sel.select(idx)
 				break
 	_update_per_arm_toggle_label()
+	if _shop_heatmap_select != null and _shop_heatmap_select.item_count >= 3:
+		_shop_heatmap_select.select(clampi(_drone.stress_heatmap_mode, 0, 2))
 	_shop_payload_slider.set_value_no_signal(_drone.extra_payload_g)
 	_shop_payload_val.text = "%.0f g" % _drone.extra_payload_g
 	for mod_id in _shop_module_checks.keys():
