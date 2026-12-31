@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), wit
 
 ---
 
+## [0.2.0a] — In Development (`dev`)
+
+_Tracked via [GitHub Milestone `0.2.0a — Sim-to-Real Hardware Bring-Up`](https://github.com/kyleranous/blindspot/milestone/3)._
+
+---
+
 ## [0.1.4a] — 2026-12-31
 
 _Tracked via [GitHub Milestone `0.1.4a`](https://github.com/kyleranous/blindspot/milestone/2)._
