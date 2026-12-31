@@ -75,5 +75,19 @@
     "rgb_topic": "/camera/color/image_raw",
     "depth_topic": "/camera/depth/points",
     "scan_topic": "/scan"
+  },
+  "preferred_hardpoint": "NOSE_BAY",
+  "compatible_hardpoints": [
+    "NOSE_BAY",
+    "TOP_MAST"
+  ],
+  "mount_offset_m": [
+    0.0,
+    0.0,
+    -0.004
+  ],
+  "power_rail": "5v",
+  "bus_ports": {
+    "usb": 1
   }
 }

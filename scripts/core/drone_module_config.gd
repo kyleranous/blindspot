@@ -1,8 +1,8 @@
 class_name DroneModuleConfig
 extends Resource
 ## Virtual ID EEPROM descriptor for plug-and-play payload bay modules.
-## Carries declarative capabilities and SLAM fusion profiles so sensors only emit data
-## and the central SLAM engine automatically knows how to weight and fuse any module by ID.
+## Carries declarative capabilities, SLAM fusion profiles, compatible physical hardpoints,
+## and companion bus/power requirements so sensors stay 100% data-driven.
 ## Serializes cleanly to/from versioned JSON in `res://data/modules/` and `user://custom/modules/`.
 
 const SCHEMA_VERSION: int = 1
@@ -14,7 +14,12 @@ const SCHEMA_VERSION: int = 1
 @export var protocol: String = "uart_ubx" ## uart_ubx, spi_uart, crsf, ethernet_udp, usb_cdc, i2c_power
 @export var mass_g: float = 0.0
 @export var power_draw_w: float = 0.0
-@export var calibration_offset: Vector3 = Vector3.ZERO ## meters relative to carrier sled origin
+@export var power_rail: String = "5v" ## "5v" or "12v"
+@export var bus_ports: Dictionary = {} ## e.g. {"usb": 1}, {"uart": 1}, {"spi": 1, "uart": 1}, {"i2c": 1}
+@export var preferred_hardpoint: String = "NOSE_BAY"
+@export var compatible_hardpoints: PackedStringArray = PackedStringArray()
+@export var mount_offset_m: Vector3 = Vector3.ZERO ## Fine offset within assigned hardpoint bay
+@export var calibration_offset: Vector3 = Vector3.ZERO ## Legacy/fallback meters relative to sled origin
 @export var calibration_rotation_deg: Vector3 = Vector3.ZERO
 @export var capabilities: PackedStringArray = PackedStringArray()
 @export var slam_profile: Dictionary = {}
@@ -36,6 +41,30 @@ func is_slam_capable() -> bool:
 	return capabilities.has("slam_range") and not slam_profile.is_empty()
 
 
+func get_effective_compatible_hardpoints() -> PackedStringArray:
+	if not compatible_hardpoints.is_empty():
+		return compatible_hardpoints
+	return PackedStringArray([preferred_hardpoint, "LEFT_RAIL", "RIGHT_RAIL"])
+
+
+func get_effective_bus_ports() -> Dictionary:
+	if not bus_ports.is_empty():
+		return bus_ports
+	match protocol:
+		"usb_cdc":
+			return {"usb": 1}
+		"uart_ubx", "crsf":
+			return {"uart": 1}
+		"spi_uart":
+			return {"spi": 1}
+		"i2c_power":
+			return {"i2c": 1}
+		"ethernet_udp":
+			return {"ethernet": 1}
+		_:
+			return {"i2c": 1}
+
+
 func to_eeprom_manifest() -> Dictionary:
 	return {
 		"id": id,
@@ -45,6 +74,10 @@ func to_eeprom_manifest() -> Dictionary:
 		"eeprom_address": eeprom_address,
 		"mass_g": mass_g,
 		"power_draw_w": power_draw_w,
+		"power_rail": power_rail,
+		"bus_ports": get_effective_bus_ports().duplicate(true),
+		"preferred_hardpoint": preferred_hardpoint,
+		"compatible_hardpoints": Array(get_effective_compatible_hardpoints()),
 		"capabilities": Array(capabilities),
 		"slam_profile": slam_profile.duplicate(true),
 		"calibration_offsets": {
@@ -68,6 +101,11 @@ func to_dict() -> Dictionary:
 		"sort_order": sort_order,
 		"mass_g": mass_g,
 		"power_draw_w": power_draw_w,
+		"power_rail": power_rail,
+		"bus_ports": get_effective_bus_ports().duplicate(true),
+		"preferred_hardpoint": preferred_hardpoint,
+		"compatible_hardpoints": Array(get_effective_compatible_hardpoints()),
+		"mount_offset_m": [mount_offset_m.x, mount_offset_m.y, mount_offset_m.z],
 		"enabled_by_default": enabled_by_default,
 		"calibration_offset": [calibration_offset.x, calibration_offset.y, calibration_offset.z],
 		"calibration_rotation_deg": [calibration_rotation_deg.x, calibration_rotation_deg.y, calibration_rotation_deg.z],
@@ -92,6 +130,17 @@ static func from_dict(d: Dictionary, p_source_path: String = "", p_is_custom: bo
 	m.source_path = p_source_path
 	m.mass_g = float(d.get("mass_g", 0.0))
 	m.power_draw_w = float(d.get("power_draw_w", 0.0))
+	m.power_rail = str(d.get("power_rail", "5v")).to_lower()
+	var bp: Variant = d.get("bus_ports", {})
+	m.bus_ports = (bp as Dictionary).duplicate(true) if bp is Dictionary else {}
+	m.preferred_hardpoint = str(d.get("preferred_hardpoint", "NOSE_BAY")).strip_edges()
+	var chp: PackedStringArray = PackedStringArray()
+	var raw_chp: Variant = d.get("compatible_hardpoints", [])
+	if raw_chp is Array:
+		for h in raw_chp:
+			chp.append(str(h))
+	m.compatible_hardpoints = chp
+	m.mount_offset_m = _parse_vec3(d.get("mount_offset_m", [0.0, 0.0, 0.0]), Vector3.ZERO)
 	m.enabled_by_default = bool(d.get("enabled_by_default", true))
 	m.calibration_offset = _parse_vec3(d.get("calibration_offset", [0.0, 0.0, 0.0]), Vector3.ZERO)
 	m.calibration_rotation_deg = _parse_vec3(d.get("calibration_rotation_deg", [0.0, 0.0, 0.0]), Vector3.ZERO)

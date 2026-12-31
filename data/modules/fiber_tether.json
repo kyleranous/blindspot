@@ -36,5 +36,21 @@
   "driver_profile": {
     "rf_silent": true,
     "bandwidth_gbps": 1.0
+  },
+  "preferred_hardpoint": "REAR_BAY",
+  "compatible_hardpoints": [
+    "REAR_BAY",
+    "BELLY_BAY",
+    "LEFT_RAIL",
+    "RIGHT_RAIL"
+  ],
+  "mount_offset_m": [
+    0.0,
+    -0.022,
+    0.004
+  ],
+  "power_rail": "12v",
+  "bus_ports": {
+    "ethernet": 1
   }
 }

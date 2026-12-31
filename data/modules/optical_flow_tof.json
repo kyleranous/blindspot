@@ -38,5 +38,18 @@
     "baud": 115200,
     "topic": "/flow/velocity",
     "range_topic": "/tof/range"
+  },
+  "preferred_hardpoint": "BELLY_BAY",
+  "compatible_hardpoints": [
+    "BELLY_BAY"
+  ],
+  "mount_offset_m": [
+    0.0,
+    0.004,
+    -0.014
+  ],
+  "power_rail": "5v",
+  "bus_ports": {
+    "uart": 1
   }
 }

@@ -16,6 +16,7 @@ var max_manual_altitude_m: float = 6.30
 var airframe: AirframeConfig
 var module_catalog: Array[DroneModuleConfig] = []
 var enabled_module_ids: Dictionary = {} ## id -> bool
+var module_hardpoints: Dictionary = {} ## module_id -> hardpoint_id
 var extra_payload_g: float = 0.0
 
 var sensor_bus: SensorBus
@@ -32,6 +33,8 @@ var is_charging_on_dock: bool = false
 var last_trade_study: Dictionary = {}
 
 var _visual_root: Node3D
+var _workbench_overlay_root: Node3D
+var _workbench_overlays_visible: bool = false
 var _prop_nodes: Array[Node3D] = []
 var _arm_tip_positions: Array[Vector3] = []
 var _collision_shape: CollisionShape3D
@@ -41,6 +44,7 @@ var _target_alt_m: float = 1.25
 var _target_yaw_rad: float = 0.0
 var _smoothed_yaw_rad: float = 0.0
 var _smoothed_acc_xz: Vector2 = Vector2.ZERO
+var _att_integral_local: Vector3 = Vector3.ZERO
 var _usable_wh_capacity: float = 26.0
 var _remaining_wh: float = 26.0
 var _last_contact_normal_xz: Vector2 = Vector2.ZERO
@@ -86,8 +90,29 @@ func _ready() -> void:
 	module_catalog = SimulatorCatalog.create_module_catalog()
 	for mod in module_catalog:
 		enabled_module_ids[mod.id] = mod.enabled_by_default
+		module_hardpoints[mod.id] = mod.preferred_hardpoint
 
 	rebuild_drone_configuration("Boot Hardware Discovery Daemon")
+
+
+func set_workbench_overlays_visible(vis: bool) -> void:
+	_workbench_overlays_visible = vis
+	if _workbench_overlay_root != null:
+		_workbench_overlay_root.visible = vis
+
+
+func get_module_hardpoint(module_id: String) -> String:
+	if module_hardpoints.has(module_id):
+		return str(module_hardpoints[module_id])
+	for mod in module_catalog:
+		if mod.id == module_id:
+			return mod.preferred_hardpoint
+	return "NOSE_BAY"
+
+
+func set_module_hardpoint(module_id: String, hardpoint_id: String) -> void:
+	module_hardpoints[module_id] = hardpoint_id
+	rebuild_drone_configuration("Hardpoint %s -> %s" % [module_id, hardpoint_id])
 
 
 func reload_hardware_catalog() -> Dictionary:
@@ -98,9 +123,12 @@ func reload_hardware_catalog() -> Dictionary:
 		valid_ids[mod.id] = true
 		if not enabled_module_ids.has(mod.id):
 			enabled_module_ids[mod.id] = mod.enabled_by_default
+		if not module_hardpoints.has(mod.id):
+			module_hardpoints[mod.id] = mod.preferred_hardpoint
 	for existing_id in enabled_module_ids.keys():
 		if not valid_ids.has(existing_id):
 			enabled_module_ids.erase(existing_id)
+			module_hardpoints.erase(existing_id)
 
 	if airframe != null:
 		var updated_af: AirframeConfig = HardwareRegistry.get_frame(airframe.id)
@@ -148,8 +176,10 @@ func apply_profile(profile: Dictionary) -> void:
 				break
 	extra_payload_g = clampf(float(profile.get("extra_payload_g", 0.0)), 0.0, 2000.0)
 	var desired_mods: Array = profile.get("modules", [])
+	var profile_hps: Dictionary = profile.get("hardpoints", {}) if profile.get("hardpoints", {}) is Dictionary else {}
 	for mod in module_catalog:
 		enabled_module_ids[mod.id] = desired_mods.has(mod.id)
+		module_hardpoints[mod.id] = str(profile_hps.get(mod.id, mod.preferred_hardpoint))
 	rebuild_drone_configuration("Profile loaded -> %s" % str(profile.get("name", "Custom")))
 
 
@@ -167,6 +197,7 @@ func reset_to_origin_dock() -> void:
 	_target_yaw_rad = 0.0
 	_smoothed_yaw_rad = 0.0
 	_smoothed_acc_xz = Vector2.ZERO
+	_att_integral_local = Vector3.ZERO
 	_target_alt_m = navigator.get_cruise_altitude_for_floor(0)
 	recharge_battery_full()
 
@@ -175,12 +206,17 @@ func rebuild_drone_configuration(log_reason: String = "") -> void:
 	if airframe == null:
 		return
 	var active_mods: Array[DroneModuleConfig] = get_active_modules()
-	last_trade_study = TradeStudySolver.sweep_max_payload(airframe, active_mods)
-	var current_eval: Dictionary = TradeStudySolver.evaluate(airframe, active_mods, extra_payload_g)
+	last_trade_study = TradeStudySolver.sweep_max_payload(airframe, active_mods, module_hardpoints)
+	var current_eval: Dictionary = TradeStudySolver.evaluate(airframe, active_mods, extra_payload_g, module_hardpoints)
 	last_trade_study["current"] = current_eval
 
-	## Update RigidBody mass, explicit physical inertia tensor, & battery capacity
+	## Update RigidBody mass, true 3D Center of Mass (Jolt Physics), inertia tensor, & battery capacity
 	mass = maxf(float(current_eval["total_mass_g"]) / 1000.0, 0.25)
+	var cg_offset_m: Vector3 = (current_eval.get("cg_offset_mm", Vector3.ZERO) as Vector3) / 1000.0
+	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	center_of_mass = cg_offset_m
+	_att_integral_local = Vector3.ZERO
+
 	var arm_r_m: float = airframe.get_effective_arm_length_mm() / 1000.0
 	var prop_r_m: float = (airframe.prop_diameter_mm / 1000.0) * 0.5
 	var eff_r: float = arm_r_m + prop_r_m * 0.5
@@ -192,7 +228,7 @@ func rebuild_drone_configuration(log_reason: String = "") -> void:
 	_remaining_wh = _usable_wh_capacity * old_frac
 
 	sensor_suite.apply_active_modules(active_mods)
-	_rebuild_airframe_meshes(active_mods)
+	_rebuild_airframe_meshes(active_mods, current_eval)
 
 	if not log_reason.is_empty():
 		navigator.log_discovery_event("%s | %d modules | %.0fg | T/W %.2f" % [
@@ -202,9 +238,10 @@ func rebuild_drone_configuration(log_reason: String = "") -> void:
 	configuration_changed.emit(last_trade_study, active_mods)
 
 
-func _rebuild_airframe_meshes(active_mods: Array[DroneModuleConfig]) -> void:
+func _rebuild_airframe_meshes(active_mods: Array[DroneModuleConfig], eval_data: Dictionary = {}) -> void:
 	for child in _visual_root.get_children():
 		child.queue_free()
+	_workbench_overlay_root = null
 	_prop_nodes.clear()
 	_arm_tip_positions.clear()
 
@@ -366,8 +403,10 @@ func _rebuild_airframe_meshes(active_mods: Array[DroneModuleConfig]) -> void:
 			guard.material_override = g_mat
 			_visual_root.add_child(guard)
 
-	## Attach 3D visuals for every active ID EEPROM module
+	## Attach 3D visuals for every active ID EEPROM module at its resolved physical hardpoint
+	var mod_positions: Dictionary = eval_data.get("module_positions_m", {})
 	for mod in active_mods:
+		var resolved_pos: Vector3 = mod_positions.get(mod.id, mod.calibration_offset) as Vector3
 		var m_inst := MeshInstance3D.new()
 		m_inst.name = "Mod_" + mod.id
 		if mod.module_type == "lidar_360" or mod.module_type == "wireless_charger_dock" or mod.module_type == "mmwave_radar":
@@ -382,7 +421,7 @@ func _rebuild_airframe_meshes(active_mods: Array[DroneModuleConfig]) -> void:
 			var box := BoxMesh.new()
 			box.size = mod.visual_size
 			m_inst.mesh = box
-		m_inst.position = mod.calibration_offset
+		m_inst.position = resolved_pos
 		var m_mat := StandardMaterial3D.new()
 		m_mat.albedo_color = mod.visual_color
 		m_mat.roughness = 0.25 if mod.module_type in ["mmwave_radar", "rgbd_slam_cam"] else 0.35
@@ -396,12 +435,69 @@ func _rebuild_airframe_meshes(active_mods: Array[DroneModuleConfig]) -> void:
 			var fbox := BoxMesh.new()
 			fbox.size = Vector3(mod.visual_size.x * 0.92, mod.visual_size.y * 0.72, 0.004)
 			face.mesh = fbox
-			face.position = mod.calibration_offset + Vector3(0.0, 0.0, -mod.visual_size.z * 0.5 - 0.001)
+			face.position = resolved_pos + Vector3(0.0, 0.0, -mod.visual_size.z * 0.5 - 0.001)
 			var f_mat := StandardMaterial3D.new()
 			f_mat.albedo_color = Color(0.06, 0.08, 0.11)
 			f_mat.roughness = 0.15
 			face.material_override = f_mat
 			_visual_root.add_child(face)
+
+	## Workbench-only hardpoint slot pads & live 3D CG marker
+	_workbench_overlay_root = Node3D.new()
+	_workbench_overlay_root.name = "WorkbenchOverlays"
+	_workbench_overlay_root.visible = _workbench_overlays_visible
+	_visual_root.add_child(_workbench_overlay_root)
+
+	var hp_usage: Dictionary = eval_data.get("hardpoint_usage", {})
+	for hp in airframe.get_effective_hardpoints():
+		var hid: String = str(hp.get("id", ""))
+		var hp_pos_arr: Variant = hp.get("pos_m", [0.0, 0.0, 0.0])
+		var hp_pos := Vector3(float(hp_pos_arr[0]), float(hp_pos_arr[1]), float(hp_pos_arr[2])) if hp_pos_arr is Array and (hp_pos_arr as Array).size() >= 3 else Vector3.ZERO
+		var u: Dictionary = hp_usage.get(hid, {})
+		var is_conflict: bool = bool(u.get("has_conflict", false))
+		var is_occupied: bool = int(u.get("count", 0)) > 0
+
+		var pad := MeshInstance3D.new()
+		pad.name = "HP_" + hid
+		var p_box := BoxMesh.new()
+		p_box.size = Vector3(0.024, 0.004, 0.024)
+		pad.mesh = p_box
+		pad.position = hp_pos
+		var p_mat := StandardMaterial3D.new()
+		p_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		p_mat.emission_enabled = true
+		if is_conflict:
+			p_mat.albedo_color = Color(0.98, 0.28, 0.26, 0.78)
+			p_mat.emission = Color(0.98, 0.28, 0.26)
+			p_mat.emission_energy_multiplier = 2.0
+		elif is_occupied:
+			p_mat.albedo_color = Color(0.24, 0.88, 0.56, 0.35)
+			p_mat.emission = Color(0.24, 0.88, 0.56)
+			p_mat.emission_energy_multiplier = 0.9
+		else:
+			p_mat.albedo_color = Color(0.28, 0.78, 0.96, 0.42)
+			p_mat.emission = Color(0.28, 0.78, 0.96)
+			p_mat.emission_energy_multiplier = 1.1
+		pad.material_override = p_mat
+		_workbench_overlay_root.add_child(pad)
+
+	## Live 3D Center-of-Gravity sphere indicator
+	var cg_sphere := MeshInstance3D.new()
+	cg_sphere.name = "CGMarker"
+	var s_mesh := SphereMesh.new()
+	s_mesh.radius = 0.011
+	s_mesh.height = 0.022
+	cg_sphere.mesh = s_mesh
+	cg_sphere.position = center_of_mass
+	var cg_ok: bool = bool(eval_data.get("cg_pass", true))
+	var cg_mat := StandardMaterial3D.new()
+	cg_mat.albedo_color = Color(0.98, 0.76, 0.18) if cg_ok else Color(0.98, 0.26, 0.24)
+	cg_mat.emission_enabled = true
+	cg_mat.emission = cg_mat.albedo_color
+	cg_mat.emission_energy_multiplier = 2.4
+	cg_mat.no_depth_test = true
+	cg_sphere.material_override = cg_mat
+	_workbench_overlay_root.add_child(cg_sphere)
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
@@ -589,10 +685,16 @@ func _run_internal_pid_and_forces(delta: float, desired_vel_xz: Vector2, target_
 	var wn_rp: float = 10.0
 	var wn_yaw: float = 7.0
 	var zeta: float = 1.05
+	## Smooth bounded attitude integral trim (adapts naturally to physical off-center CG torque!)
+	_att_integral_local = Vector3(
+		clampf(_att_integral_local.x + err_local.x * delta * 3.2, -0.35, 0.35),
+		0.0,
+		clampf(_att_integral_local.z + err_local.z * delta * 3.2, -0.35, 0.35)
+	)
 	var alpha_local := Vector3(
-		wn_rp * wn_rp * err_local.x - 2.0 * zeta * wn_rp * omega_local.x,
+		wn_rp * wn_rp * (err_local.x + _att_integral_local.x) - 2.0 * zeta * wn_rp * omega_local.x,
 		wn_yaw * wn_yaw * err_local.y - 2.0 * zeta * wn_yaw * omega_local.y,
-		wn_rp * wn_rp * err_local.z - 2.0 * zeta * wn_rp * omega_local.z
+		wn_rp * wn_rp * (err_local.z + _att_integral_local.z) - 2.0 * zeta * wn_rp * omega_local.z
 	)
 	var torque_local: Vector3 = alpha_local * inertia
 	var max_t_rp: float = max_total_thrust_n * (airframe.get_effective_arm_length_mm() / 1000.0) * 0.35
@@ -602,7 +704,9 @@ func _run_internal_pid_and_forces(delta: float, desired_vel_xz: Vector2, target_
 		clampf(torque_local.y, -max_t_y, max_t_y),
 		clampf(torque_local.z, -max_t_rp, max_t_rp)
 	)
-	apply_torque(global_basis * torque_local)
+	## Real off-center CG pitch/roll lever-arm moment (thrust acts at geometric rotor center (0,0,0), offset -CG)
+	var cg_disturbance_torque_local: Vector3 = (-center_of_mass).cross(Vector3(0.0, force_mag * ground_effect, 0.0))
+	apply_torque(global_basis * (torque_local + cg_disturbance_torque_local))
 
 	## Update individual normalized motor outputs for telemetry & prop spin
 	var base_throttle: float = clampf(force_mag / maxf(max_total_thrust_n, 1.0), 0.12, 1.0)

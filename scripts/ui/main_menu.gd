@@ -17,6 +17,7 @@ var _airframe_presets: Array[AirframeConfig] = []
 var _profiles: Array[Dictionary] = []
 var _profile_buttons: Array[Button] = []
 var _shop_module_checks: Dictionary = {}
+var _shop_module_hp_selects: Dictionary = {}
 var _selected_env_idx: int = 0
 var _selected_profile_idx: int = 0
 var _shop_open: bool = false
@@ -158,6 +159,8 @@ func open_menu(open_shop_directly: bool = false) -> void:
 func close_menu() -> void:
 	if _shop_open:
 		_drone_shop_btn.button_pressed = false
+	if _drone != null:
+		_drone.set_workbench_overlays_visible(false)
 	visible = false
 
 
@@ -194,21 +197,58 @@ func _populate_shop_modules() -> void:
 	for c in _shop_module_list.get_children():
 		c.queue_free()
 	_shop_module_checks.clear()
+	_shop_module_hp_selects.clear()
+
+	var hp_labels: Dictionary = {}
+	if _drone.airframe != null:
+		for hp in _drone.airframe.get_effective_hardpoints():
+			hp_labels[str(hp.get("id", ""))] = str(hp.get("label", hp.get("id", "")))
 
 	for mod in _drone.module_catalog:
+		var row := HBoxContainer.new()
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_theme_constant_override("separation", 4)
+
 		var cb := CheckBox.new()
 		var custom_tag: String = " [Custom]" if mod.is_custom else ""
 		cb.text = "%s%s (%.0fg | %.1fW)" % [mod.display_name, custom_tag, mod.mass_g, mod.power_draw_w]
 		cb.clip_text = true
 		cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cb.button_pressed = bool(_drone.enabled_module_ids.get(mod.id, false))
+		var is_on: bool = bool(_drone.enabled_module_ids.get(mod.id, false))
+		cb.button_pressed = is_on
+
+		var hp_sel := OptionButton.new()
+		hp_sel.custom_minimum_size = Vector2(96, 0)
+		hp_sel.clip_text = true
+		var compat: PackedStringArray = mod.get_effective_compatible_hardpoints()
+		var assigned_hp: String = _drone.get_module_hardpoint(mod.id)
+		var sel_idx: int = 0
+		for ci in range(compat.size()):
+			var hid: String = compat[ci]
+			hp_sel.add_item(str(hp_labels.get(hid, hid)), ci)
+			hp_sel.set_item_metadata(ci, hid)
+			if hid == assigned_hp:
+				sel_idx = ci
+		hp_sel.select(sel_idx)
+		hp_sel.disabled = not is_on
+
 		var mod_id: String = mod.id
 		cb.toggled.connect(func(on: bool) -> void:
+			hp_sel.disabled = not on
 			if _drone != null:
 				_drone.set_module_enabled(mod_id, on)
 		)
-		_shop_module_list.add_child(cb)
+		hp_sel.item_selected.connect(func(idx: int) -> void:
+			if _drone != null:
+				var chosen_hp: String = str(hp_sel.get_item_metadata(idx))
+				_drone.set_module_hardpoint(mod_id, chosen_hp)
+		)
+
+		row.add_child(cb)
+		row.add_child(hp_sel)
+		_shop_module_list.add_child(row)
 		_shop_module_checks[mod.id] = cb
+		_shop_module_hp_selects[mod.id] = hp_sel
 
 
 func _sync_shop_controls_from_drone() -> void:
@@ -222,7 +262,16 @@ func _sync_shop_controls_from_drone() -> void:
 	_shop_payload_val.text = "%.0f g" % _drone.extra_payload_g
 	for mod_id in _shop_module_checks.keys():
 		var cb: CheckBox = _shop_module_checks[mod_id]
-		cb.set_pressed_no_signal(bool(_drone.enabled_module_ids.get(mod_id, false)))
+		var is_on: bool = bool(_drone.enabled_module_ids.get(mod_id, false))
+		cb.set_pressed_no_signal(is_on)
+		if _shop_module_hp_selects.has(mod_id):
+			var hp_sel: OptionButton = _shop_module_hp_selects[mod_id]
+			hp_sel.disabled = not is_on
+			var assigned: String = _drone.get_module_hardpoint(mod_id)
+			for idx in range(hp_sel.item_count):
+				if str(hp_sel.get_item_metadata(idx)) == assigned:
+					hp_sel.select(idx)
+					break
 
 
 func _select_env(env_idx: int) -> void:
@@ -271,6 +320,8 @@ func _set_shop_open(open: bool) -> void:
 	_drone_shop_panel.visible = open
 	_drone_shop_btn.text = "← Back to Menu" if open else "Workbench"
 	_launch_btn.text = "FLY THIS BUILD  →" if open else "LAUNCH MISSION  →"
+	if _drone != null:
+		_drone.set_workbench_overlays_visible(open)
 	if open:
 		_sync_shop_controls_from_drone()
 	drone_shop_toggled.emit(open)
@@ -286,21 +337,19 @@ func _on_drone_config_changed(trade_study: Dictionary, active_mods: Array[DroneM
 	var str_col: String = "#4ade80" if cur["structural_pass"] else "#f87171"
 	var overall_col: String = "#4ade80" if cur["all_pass"] else "#f87171"
 
+	var integration_bbcode: String = TradeStudySolver.format_integration_bbcode(cur)
 	var summary_bbcode: String = (
 		"[color=#94a3b8]Mass:[/color] [b]%.0f g[/b] (Mods: %.0fg)  |  [color=#94a3b8]Span:[/color] %.0f mm\n" % [
 			cur["total_mass_g"], cur["modules_mass_g"], cur["diagonal_span_mm"]
 		]
-		+ "[color=%s]T/W Ratio: [b]%.2f : 1[/b] (req >=2.0)[/color]\n" % [tw_col, cur["tw_ratio"]]
-		+ "[color=%s]Range (25%% rsv): [b]%.0f m[/b] (Hover %.1f min)[/color]\n" % [
-			rng_col, cur["total_path_range_m"], cur["hover_time_min"]
+		+ "[color=%s]T/W Ratio: [b]%.2f : 1[/b] (req >=2.0)[/color]  |  [color=%s]Range: [b]%.0f m[/b] (%.1f min)[/color]\n" % [
+			tw_col, cur["tw_ratio"], rng_col, cur["total_path_range_m"], cur["hover_time_min"]
 		]
-		+ "[color=%s]Arm Deflection: [b]%.2f mm[/b] | SF: [b]%.2f[/b][/color]\n" % [
-			str_col, cur["tip_deflection_mm"], cur["safety_factor"]
+		+ "[color=%s]Deflection: [b]%.2f mm[/b] | SF: [b]%.2f[/b][/color]  |  [color=%s]Max Pay: [b]%.0f g[/b][/color]\n" % [
+			str_col, cur["tip_deflection_mm"], cur["safety_factor"], overall_col, float(trade_study.get("max_payload_g", 0.0))
 		]
-		+ "[color=%s]25g Sweep Max Payload: [b]%.0f g[/b][/color]\n" % [
-			overall_col, float(trade_study.get("max_payload_g", 0.0))
-		]
-		+ "[color=#fbbf24]Bottleneck: %s[/color]" % str(trade_study.get("bottleneck", "NONE"))
+		+ integration_bbcode + "\n"
+		+ "[color=#fbbf24]Status: %s[/color]" % str(trade_study.get("bottleneck", "NONE"))
 	)
 	_shop_trade_lbl.text = summary_bbcode
 

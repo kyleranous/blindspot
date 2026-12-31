@@ -64,5 +64,21 @@
     "detects_glass": true,
     "ros2_node": "ti_mmwave_rospkg",
     "topic": "/scan"
+  },
+  "preferred_hardpoint": "TOP_MAST",
+  "compatible_hardpoints": [
+    "TOP_MAST",
+    "NOSE_BAY",
+    "LEFT_RAIL",
+    "RIGHT_RAIL"
+  ],
+  "mount_offset_m": [
+    0.0,
+    -0.008,
+    0.0
+  ],
+  "power_rail": "5v",
+  "bus_ports": {
+    "spi": 1
   }
 }

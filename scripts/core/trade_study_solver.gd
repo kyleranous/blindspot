@@ -1,6 +1,7 @@
 class_name TradeStudySolver
 extends RefCounted
-## Parametric airframe mass, T/W, 1 km range, cantilever deflection & 25 g payload sweep solver,
+## Parametric airframe mass, T/W, 1 km range, cantilever deflection, hardpoint/prop-clearance,
+## companion bus/power budgets, true 3D CG offset & 25 g payload sweep solver,
 ## plus 2D SVG flat-pattern generator for folded cardboard box-beam arms.
 
 const GRAVITY: float = 9.80665
@@ -10,12 +11,17 @@ const MAX_DEFLECTION_MM: float = 5.0
 const MIN_SAFETY_FACTOR: float = 1.5
 const MIN_TW_RATIO: float = 2.0
 const TARGET_ONE_WAY_RANGE_M: float = 1000.0
+const MIN_PROP_CLEARANCE_MM: float = 6.0
+const MAX_CG_ARM_FRACTION: float = 0.12 ## Horizontal CG offset warning threshold (% of arm length)
+const PROP_PLANE_Y_M: float = 0.034
+const PROP_DISC_HALF_H_M: float = 0.002
 
 
 static func evaluate(
 	airframe: AirframeConfig,
 	active_modules: Array[DroneModuleConfig],
-	extra_payload_g: float = 0.0
+	extra_payload_g: float = 0.0,
+	hardpoint_assignments: Dictionary = {}
 ) -> Dictionary:
 	var modules_mass_g: float = 0.0
 	var modules_power_w: float = 0.0
@@ -77,11 +83,29 @@ static func evaluate(
 	var safety_factor: float = effective_yield_mpa / maxf(bending_stress_mpa, 0.001)
 	var structural_pass: bool = (tip_deflection_mm <= MAX_DEFLECTION_MM) and (safety_factor >= MIN_SAFETY_FACTOR)
 
+	## Physical Hardpoints, Prop Clearance, Companion Bus/Power Budgets & True 3D CG
+	var integration: Dictionary = evaluate_hardware_integration(airframe, active_modules, extra_payload_g, hardpoint_assignments)
+	var hardpoints_pass: bool = bool(integration["hardpoints_pass"])
+	var prop_clearance_pass: bool = bool(integration["prop_clearance_pass"])
+	var bus_budget_pass: bool = bool(integration["bus_budget_pass"])
+	var cg_pass: bool = bool(integration["cg_pass"])
+
+	var flight_physics_pass: bool = tw_pass and structural_pass and one_way_1km_pass
+	var all_pass: bool = flight_physics_pass and hardpoints_pass and prop_clearance_pass and bus_budget_pass and cg_pass
+
 	var bottleneck: String = "NONE (ALL PASS)"
 	if not tw_pass:
 		bottleneck = "THRUST (<2:1 T/W)"
 	elif not structural_pass:
 		bottleneck = "STRUCTURAL (DEFLECTION/SF)"
+	elif not prop_clearance_pass:
+		bottleneck = "PROP STRIKE (<%.0fmm)" % MIN_PROP_CLEARANCE_MM
+	elif not hardpoints_pass:
+		bottleneck = "HARDPOINT CONFLICT"
+	elif not bus_budget_pass:
+		bottleneck = "BUS / POWER BUDGET"
+	elif not cg_pass:
+		bottleneck = "CG OFFSET (>%.0fmm)" % float(integration["cg_max_horiz_mm"])
 	elif not one_way_1km_pass:
 		bottleneck = "BATTERY/RANGE (<1 km)"
 
@@ -108,17 +132,230 @@ static func evaluate(
 		"tip_deflection_mm": tip_deflection_mm,
 		"safety_factor": safety_factor,
 		"structural_pass": structural_pass,
-		"all_pass": tw_pass and structural_pass and one_way_1km_pass,
+		"hardpoints_pass": hardpoints_pass,
+		"prop_clearance_pass": prop_clearance_pass,
+		"bus_budget_pass": bus_budget_pass,
+		"cg_pass": cg_pass,
+		"cg_offset_mm": integration["cg_offset_mm"],
+		"cg_horiz_mm": integration["cg_horiz_mm"],
+		"cg_max_horiz_mm": integration["cg_max_horiz_mm"],
+		"min_prop_clearance_mm": integration["min_prop_clearance_mm"],
+		"bus_usage": integration["bus_usage"],
+		"bus_limits": integration["bus_limits"],
+		"hardpoint_usage": integration["hardpoint_usage"],
+		"module_positions_m": integration["module_positions_m"],
+		"module_hardpoints": integration["module_hardpoints"],
+		"warnings": integration["warnings"],
+		"all_pass": all_pass,
+		"flight_physics_pass": flight_physics_pass,
 		"bottleneck": bottleneck,
+	}
+
+
+static func evaluate_hardware_integration(
+	airframe: AirframeConfig,
+	active_modules: Array[DroneModuleConfig],
+	extra_payload_g: float = 0.0,
+	hardpoint_assignments: Dictionary = {}
+) -> Dictionary:
+	var hps: Array[Dictionary] = airframe.get_effective_hardpoints()
+	var hp_by_id: Dictionary = {}
+	var hp_usage: Dictionary = {}
+	for hp in hps:
+		var hid: String = str(hp.get("id", ""))
+		hp_by_id[hid] = hp
+		hp_usage[hid] = {
+			"count": 0,
+			"capacity": int(hp.get("capacity", 1)),
+			"mass_g": 0.0,
+			"max_mass_g": float(hp.get("max_mass_g", 150.0)),
+			"modules": [] as Array[String],
+			"has_conflict": false,
+		}
+
+	var bus_limits: Dictionary = airframe.get_effective_bus_budget()
+	var bus_usage: Dictionary = {
+		"usb": 0,
+		"uart": 0,
+		"spi": 0,
+		"i2c": 0,
+		"ethernet": 0,
+		"rail_5v_w": 0.0,
+		"rail_12v_w": 0.0,
+	}
+
+	var hardpoint_issues: PackedStringArray = PackedStringArray()
+	var prop_issues: PackedStringArray = PackedStringArray()
+	var bus_issues: PackedStringArray = PackedStringArray()
+	var module_positions_m: Dictionary = {}
+	var resolved_hps: Dictionary = {}
+	var seen_eeprom: Dictionary = {}
+
+	var arm_m: float = airframe.get_effective_arm_length_mm() / 1000.0
+	var prop_r_m: float = (airframe.prop_diameter_mm / 1000.0) * 0.5
+	var arm_tips_xz: Array[Vector2] = []
+	for deg in [45.0, 135.0, 225.0, 315.0]:
+		var a_rad: float = deg_to_rad(float(deg))
+		arm_tips_xz.append(Vector2(sin(a_rad) * arm_m, -cos(a_rad) * arm_m))
+
+	## Mass moments for true 3D CG (meters * grams)
+	var weighted_pos_gm: Vector3 = Vector3.ZERO
+	var total_cg_mass_g: float = 0.0
+	## Frame hub (0,0,0), carrier sled (0, 0.028, 0), battery (0, -0.028, 0), 4 symmetric motors (0, 0.018, 0)
+	weighted_pos_gm += Vector3(0.0, 0.0, 0.0) * airframe.frame_mass_g
+	total_cg_mass_g += airframe.frame_mass_g
+	weighted_pos_gm += Vector3(0.0, 0.028, 0.0) * airframe.sled_base_mass_g
+	total_cg_mass_g += airframe.sled_base_mass_g
+	weighted_pos_gm += Vector3(0.0, -0.028, 0.0) * airframe.battery_mass_g
+	total_cg_mass_g += airframe.battery_mass_g
+	weighted_pos_gm += Vector3(0.0, 0.018, 0.0) * (4.0 * airframe.motor_mass_each_g)
+	total_cg_mass_g += 4.0 * airframe.motor_mass_each_g
+	if extra_payload_g > 0.0:
+		weighted_pos_gm += Vector3(0.0, -0.045, 0.0) * extra_payload_g
+		total_cg_mass_g += extra_payload_g
+
+	var min_prop_clr_mm: float = 999.0
+
+	for mod in active_modules:
+		if mod == null:
+			continue
+
+		## 1. Resolve hardpoint assignment
+		var assigned_hp: String = str(hardpoint_assignments.get(mod.id, mod.preferred_hardpoint))
+		if assigned_hp.is_empty() or not hp_by_id.has(assigned_hp):
+			assigned_hp = mod.preferred_hardpoint
+		resolved_hps[mod.id] = assigned_hp
+
+		var compat: PackedStringArray = mod.get_effective_compatible_hardpoints()
+		if not compat.is_empty() and not compat.has(assigned_hp):
+			hardpoint_issues.append("INCOMPATIBLE BAY: %s not rated for %s" % [mod.id, assigned_hp])
+
+		var mod_pos_m: Vector3 = mod.calibration_offset
+		if hp_by_id.has(assigned_hp):
+			var hp: Dictionary = hp_by_id[assigned_hp]
+			var hp_pos: Vector3 = _arr_to_vec3(hp.get("pos_m", [0.0, 0.0, 0.0]))
+			var hp_max_sz: Vector3 = _arr_to_vec3(hp.get("max_size_m", [0.1, 0.1, 0.1]))
+			## Apply module fine offset when mounted in its preferred bay, else center cleanly on the rail
+			var local_off: Vector3 = mod.mount_offset_m if assigned_hp == mod.preferred_hardpoint else Vector3.ZERO
+			mod_pos_m = hp_pos + local_off
+
+			var usage: Dictionary = hp_usage[assigned_hp]
+			usage["count"] = int(usage["count"]) + 1
+			usage["mass_g"] = float(usage["mass_g"]) + mod.mass_g
+			(usage["modules"] as Array[String]).append(mod.id)
+
+			if mod.visual_size.x > hp_max_sz.x + 0.002 or mod.visual_size.y > hp_max_sz.y + 0.002 or mod.visual_size.z > hp_max_sz.z + 0.002:
+				usage["has_conflict"] = true
+				hardpoint_issues.append("ENVELOPE EXCEEDED: %s too large for %s" % [mod.id, assigned_hp])
+		else:
+			hardpoint_issues.append("MISSING BAY: %s assigned to unknown '%s'" % [mod.id, assigned_hp])
+
+		module_positions_m[mod.id] = mod_pos_m
+		weighted_pos_gm += mod_pos_m * mod.mass_g
+		total_cg_mass_g += mod.mass_g
+
+		## 2. True 3D AABB-to-rotor-disc clearance check
+		var half_sz: Vector3 = mod.visual_size * 0.5
+		var box_min: Vector3 = mod_pos_m - half_sz
+		var box_max: Vector3 = mod_pos_m + half_sz
+		var mod_min_clr_mm: float = 999.0
+		for tip_xz in arm_tips_xz:
+			var px: float = clampf(tip_xz.x, box_min.x, box_max.x)
+			var py: float = clampf(PROP_PLANE_Y_M, box_min.y, box_max.y)
+			var pz: float = clampf(tip_xz.y, box_min.z, box_max.z)
+			var horiz_d: float = maxf(0.0, Vector2(px - tip_xz.x, pz - tip_xz.y).length() - prop_r_m)
+			var vert_d: float = maxf(0.0, absf(py - PROP_PLANE_Y_M) - PROP_DISC_HALF_H_M)
+			var clr_mm: float = sqrt(horiz_d * horiz_d + vert_d * vert_d) * 1000.0
+			mod_min_clr_mm = minf(mod_min_clr_mm, clr_mm)
+		min_prop_clr_mm = minf(min_prop_clr_mm, mod_min_clr_mm)
+		if mod_min_clr_mm < MIN_PROP_CLEARANCE_MM:
+			prop_issues.append("PROP STRIKE: %s on %s (%.1fmm clr < %.0fmm)" % [mod.id, assigned_hp, mod_min_clr_mm, MIN_PROP_CLEARANCE_MM])
+			if hp_usage.has(assigned_hp):
+				hp_usage[assigned_hp]["has_conflict"] = true
+
+		## 3. Bus & power rail accounting + duplicate ID EEPROM check
+		var ports: Dictionary = mod.get_effective_bus_ports()
+		for bus_key in ports.keys():
+			if bus_usage.has(bus_key):
+				bus_usage[bus_key] = int(bus_usage[bus_key]) + int(ports[bus_key])
+		if mod.power_rail == "12v":
+			bus_usage["rail_12v_w"] = float(bus_usage["rail_12v_w"]) + mod.power_draw_w
+		else:
+			bus_usage["rail_5v_w"] = float(bus_usage["rail_5v_w"]) + mod.power_draw_w
+
+		if not mod.eeprom_address.is_empty():
+			if seen_eeprom.has(mod.eeprom_address):
+				bus_issues.append("EEPROM CONFLICT: %s shares %s with %s" % [mod.id, mod.eeprom_address, str(seen_eeprom[mod.eeprom_address])])
+			else:
+				seen_eeprom[mod.eeprom_address] = mod.id
+
+	## Check per-hardpoint capacity & mass limits
+	for hid in hp_usage.keys():
+		var u: Dictionary = hp_usage[hid]
+		if int(u["count"]) > int(u["capacity"]):
+			u["has_conflict"] = true
+			hardpoint_issues.append("BAY FULL: %s (%d/%d slots)" % [hid, int(u["count"]), int(u["capacity"])])
+		if float(u["mass_g"]) > float(u["max_mass_g"]) + 0.1:
+			u["has_conflict"] = true
+			hardpoint_issues.append("BAY OVERWEIGHT: %s (%.0f/%.0fg)" % [hid, float(u["mass_g"]), float(u["max_mass_g"])])
+
+	## Check bus & power rail limits
+	for bus_key in ["usb", "uart", "spi", "i2c", "ethernet"]:
+		var used: int = int(bus_usage.get(bus_key, 0))
+		var cap: int = int(bus_limits.get(bus_key, 0))
+		if used > cap:
+			bus_issues.append("BUS OVERLOAD: %s %d/%d ports" % [bus_key.to_upper(), used, cap])
+	var used_5v: float = float(bus_usage["rail_5v_w"])
+	var cap_5v: float = float(bus_limits.get("rail_5v_w", 15.0))
+	if used_5v > cap_5v + 0.05:
+		bus_issues.append("5V RAIL OVERLOAD: %.1f/%.1fW" % [used_5v, cap_5v])
+	var used_12v: float = float(bus_usage["rail_12v_w"])
+	var cap_12v: float = float(bus_limits.get("rail_12v_w", 24.0))
+	if used_12v > cap_12v + 0.05:
+		bus_issues.append("12V RAIL OVERLOAD: %.1f/%.1fW" % [used_12v, cap_12v])
+
+	## True 3D CG offset
+	var cg_m: Vector3 = weighted_pos_gm / maxf(total_cg_mass_g, 1.0)
+	var cg_mm: Vector3 = cg_m * 1000.0
+	var cg_horiz_mm: float = Vector2(cg_mm.x, cg_mm.z).length()
+	var cg_max_horiz_mm: float = airframe.get_effective_arm_length_mm() * MAX_CG_ARM_FRACTION
+	var cg_pass: bool = cg_horiz_mm <= cg_max_horiz_mm
+
+	var warnings: PackedStringArray = PackedStringArray()
+	for s in hardpoint_issues:
+		warnings.append(s)
+	for s in prop_issues:
+		warnings.append(s)
+	for s in bus_issues:
+		warnings.append(s)
+	if not cg_pass:
+		warnings.append("CG OFFSET: %.1fmm horiz (limit %.1fmm)" % [cg_horiz_mm, cg_max_horiz_mm])
+
+	return {
+		"hardpoints_pass": hardpoint_issues.is_empty(),
+		"prop_clearance_pass": prop_issues.is_empty(),
+		"bus_budget_pass": bus_issues.is_empty(),
+		"cg_pass": cg_pass,
+		"cg_offset_mm": cg_mm,
+		"cg_horiz_mm": cg_horiz_mm,
+		"cg_max_horiz_mm": cg_max_horiz_mm,
+		"min_prop_clearance_mm": min_prop_clr_mm if min_prop_clr_mm < 900.0 else 99.0,
+		"bus_usage": bus_usage,
+		"bus_limits": bus_limits,
+		"hardpoint_usage": hp_usage,
+		"module_positions_m": module_positions_m,
+		"module_hardpoints": resolved_hps,
+		"warnings": warnings,
 	}
 
 
 static func sweep_max_payload(
 	airframe: AirframeConfig,
-	active_modules: Array[DroneModuleConfig]
+	active_modules: Array[DroneModuleConfig],
+	hardpoint_assignments: Dictionary = {}
 ) -> Dictionary:
-	var baseline: Dictionary = evaluate(airframe, active_modules, 0.0)
-	if not baseline["all_pass"]:
+	var baseline: Dictionary = evaluate(airframe, active_modules, 0.0, hardpoint_assignments)
+	if not bool(baseline["flight_physics_pass"]):
 		return {
 			"max_payload_g": 0.0,
 			"bottleneck": baseline["bottleneck"],
@@ -128,17 +365,67 @@ static func sweep_max_payload(
 	var best_payload_g: float = 0.0
 	var first_bottleneck: String = "MAX SWEEP (5000g)"
 	for step_g in range(25, 5025, 25):
-		var res: Dictionary = evaluate(airframe, active_modules, float(step_g))
-		if not res["all_pass"]:
+		var res: Dictionary = evaluate(airframe, active_modules, float(step_g), hardpoint_assignments)
+		if not bool(res["flight_physics_pass"]):
 			first_bottleneck = res["bottleneck"]
 			break
 		best_payload_g = float(step_g)
 
 	return {
 		"max_payload_g": best_payload_g,
-		"bottleneck": first_bottleneck,
+		"bottleneck": baseline["bottleneck"] if not bool(baseline["all_pass"]) else first_bottleneck,
 		"baseline": baseline,
 	}
+
+
+static func format_integration_bbcode(cur: Dictionary) -> String:
+	var cg: Vector3 = cur.get("cg_offset_mm", Vector3.ZERO) as Vector3
+	var cg_h: float = float(cur.get("cg_horiz_mm", 0.0))
+	var cg_col: String = "#4ade80" if bool(cur.get("cg_pass", true)) else "#f87171"
+	var clr_mm: float = float(cur.get("min_prop_clearance_mm", 99.0))
+	var clr_col: String = "#4ade80" if bool(cur.get("prop_clearance_pass", true)) else "#f87171"
+	var bus_col: String = "#4ade80" if bool(cur.get("bus_budget_pass", true)) else "#f87171"
+
+	var bu: Dictionary = cur.get("bus_usage", {})
+	var bl: Dictionary = cur.get("bus_limits", {})
+	var lines: PackedStringArray = PackedStringArray()
+	lines.append(
+		"[color=%s]CG: [b](%+.1f, %+.1f, %+.1f) mm[/b] (%.1fmm)[/color]  |  [color=%s]Prop Clr: [b]%.0f mm[/b][/color]" % [
+			cg_col, cg.x, cg.y, cg.z, cg_h, clr_col, clr_mm
+		]
+	)
+	lines.append(
+		"[color=%s]Bus: USB %d/%d · UART %d/%d · SPI %d/%d · I2C %d/%d · ETH %d/%d[/color]" % [
+			bus_col,
+			int(bu.get("usb", 0)), int(bl.get("usb", 2)),
+			int(bu.get("uart", 0)), int(bl.get("uart", 4)),
+			int(bu.get("spi", 0)), int(bl.get("spi", 2)),
+			int(bu.get("i2c", 0)), int(bl.get("i2c", 4)),
+			int(bu.get("ethernet", 0)), int(bl.get("ethernet", 1)),
+		]
+	)
+	lines.append(
+		"[color=%s]Rails: 5V %.1f/%.0fW · 12V %.1f/%.0fW[/color]" % [
+			bus_col,
+			float(bu.get("rail_5v_w", 0.0)), float(bl.get("rail_5v_w", 15.0)),
+			float(bu.get("rail_12v_w", 0.0)), float(bl.get("rail_12v_w", 24.0)),
+		]
+	)
+	var warns: Variant = cur.get("warnings", PackedStringArray())
+	if warns is PackedStringArray and not (warns as PackedStringArray).is_empty():
+		var w_list: PackedStringArray = warns as PackedStringArray
+		var shown: int = mini(w_list.size(), 3)
+		for i in range(shown):
+			lines.append("[color=#f87171][b]FAIL:[/b] %s[/color]" % w_list[i])
+		if w_list.size() > shown:
+			lines.append("[color=#f87171]+ %d more integration warnings[/color]" % (w_list.size() - shown))
+	return "\n".join(lines)
+
+
+static func _arr_to_vec3(v: Variant) -> Vector3:
+	if v is Array and (v as Array).size() >= 3:
+		return Vector3(float(v[0]), float(v[1]), float(v[2]))
+	return Vector3.ZERO
 
 
 static func export_cardboard_flat_pattern_svg(
@@ -171,35 +458,27 @@ static func export_cardboard_flat_pattern_svg(
 		pad, airframe.display_name, l_mm, w_mm, h_mm, airframe.rib_spacing_mm
 	])
 
-	## Outer through-cut rectangle for unfolded closed box-beam arm
-	lines.append('  <rect class="cut" x="%.1f" y="%.1f" width="%.1f" height="%.1f" />' % [pad, pad + 6.0, l_mm, total_unfolded_h])
+	var y0: float = pad + 6.0
+	lines.append('  <rect class="cut" x="%.1f" y="%.1f" width="%.1f" height="%.1f" />' % [pad, y0, l_mm, total_unfolded_h])
 
-	## Horizontal inner-liner V-groove score lines
-	var y_cursor: float = pad + 6.0
-	var panel_heights: Array[float] = [w_mm, h_mm, w_mm, h_mm]
-	for ph in panel_heights:
-		y_cursor += ph
-		lines.append('  <line class="score" x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" />' % [pad, y_cursor, pad + l_mm, y_cursor])
+	var y_folds: Array[float] = [y0 + w_mm, y0 + w_mm + h_mm, y0 + 2.0 * w_mm + h_mm, y0 + 2.0 * w_mm + 2.0 * h_mm]
+	for yf in y_folds:
+		lines.append('  <line class="score" x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" />' % [pad, yf, pad + l_mm, yf])
 
-	## Internal bulkhead rib alignment marks along arm span
-	var x_rib: float = airframe.rib_spacing_mm
-	while x_rib < l_mm - 10.0:
-		lines.append('  <line class="rib" x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" />' % [pad + x_rib, pad + 6.0, pad + x_rib, pad + 6.0 + total_unfolded_h])
-		x_rib += airframe.rib_spacing_mm
+	var rib_step: float = l_mm / float(rib_count + 1)
+	for i in range(1, rib_count + 1):
+		var xr: float = pad + rib_step * float(i)
+		lines.append('  <line class="rib" x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" />' % [xr, y0, xr, y0 + total_unfolded_h - tab_mm])
 
-	## Bulkhead rib cutouts beside the arm
-	var rib_w: float = maxf(w_mm - 2.0 * airframe.wall_thickness_mm, 8.0)
-	var rib_h: float = maxf(h_mm - 2.0 * airframe.wall_thickness_mm, 8.0)
-	var rx: float = pad + l_mm + 16.0
+	var rib_x0: float = pad + l_mm + 16.0
+	var inner_w: float = maxf(w_mm - 2.0 * airframe.wall_thickness_mm, 4.0)
+	var inner_h: float = maxf(h_mm - 2.0 * airframe.wall_thickness_mm, 4.0)
 	for i in range(rib_count):
-		lines.append('  <rect class="cut" x="%.1f" y="%.1f" width="%.1f" height="%.1f" />' % [rx, pad + 6.0, rib_w, rib_h])
-		lines.append('  <text class="label" x="%.1f" y="%.1f">R%d</text>' % [rx + 1.5, pad + 11.0, i + 1])
-		rx += rib_w + 6.0
+		var rx: float = rib_x0 + float(i) * (w_mm + 8.0)
+		lines.append('  <rect class="cut" x="%.1f" y="%.1f" width="%.1f" height="%.1f" />' % [rx, y0, inner_w, inner_h])
+		lines.append('  <text class="label" x="%.1f" y="%.1f">RIB %d</text>' % [rx, y0 + inner_h + 5.0, i + 1])
 
 	lines.append('</svg>')
-
-	var dir_path: String = output_path.get_base_dir()
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir_path))
 	var f: FileAccess = FileAccess.open(output_path, FileAccess.WRITE)
 	if f == null:
 		return FileAccess.get_open_error()

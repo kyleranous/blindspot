@@ -33,5 +33,112 @@
   "battery_capacity_mah": 4500.0,
   "battery_mass_g": 430.0,
   "battery_internal_resistance_ohm": 0.032,
-  "cruise_speed_mps": 6.5
+  "cruise_speed_mps": 6.5,
+  "hardpoints": [
+    {
+      "id": "NOSE_BAY",
+      "label": "Nose Bay",
+      "pos_m": [
+        0.0,
+        0.011,
+        -0.099
+      ],
+      "max_size_m": [
+        0.115,
+        0.065,
+        0.06
+      ],
+      "max_mass_g": 200.0,
+      "capacity": 3
+    },
+    {
+      "id": "TOP_MAST",
+      "label": "Top Mast",
+      "pos_m": [
+        0.0,
+        0.064,
+        0.0
+      ],
+      "max_size_m": [
+        0.095,
+        0.075,
+        0.095
+      ],
+      "max_mass_g": 180.0,
+      "capacity": 1
+    },
+    {
+      "id": "BELLY_BAY",
+      "label": "Belly Bay",
+      "pos_m": [
+        0.0,
+        -0.04,
+        0.0
+      ],
+      "max_size_m": [
+        0.095,
+        0.045,
+        0.095
+      ],
+      "max_mass_g": 160.0,
+      "capacity": 2
+    },
+    {
+      "id": "LEFT_RAIL",
+      "label": "Left Rail",
+      "pos_m": [
+        -0.082,
+        0.018,
+        0.0
+      ],
+      "max_size_m": [
+        0.06,
+        0.055,
+        0.09
+      ],
+      "max_mass_g": 120.0,
+      "capacity": 1
+    },
+    {
+      "id": "RIGHT_RAIL",
+      "label": "Right Rail",
+      "pos_m": [
+        0.082,
+        0.018,
+        0.0
+      ],
+      "max_size_m": [
+        0.06,
+        0.055,
+        0.09
+      ],
+      "max_mass_g": 120.0,
+      "capacity": 1
+    },
+    {
+      "id": "REAR_BAY",
+      "label": "Rear Bay",
+      "pos_m": [
+        0.0,
+        0.022,
+        0.088
+      ],
+      "max_size_m": [
+        0.09,
+        0.085,
+        0.065
+      ],
+      "max_mass_g": 160.0,
+      "capacity": 2
+    }
+  ],
+  "bus_budget": {
+    "usb": 2,
+    "uart": 4,
+    "spi": 2,
+    "i2c": 4,
+    "ethernet": 1,
+    "rail_5v_w": 15.0,
+    "rail_12v_w": 24.0
+  }
 }

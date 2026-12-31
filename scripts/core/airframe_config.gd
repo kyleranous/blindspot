@@ -1,7 +1,8 @@
 class_name AirframeConfig
 extends Resource
-## Parametric airframe, propulsion, structural cross-section, and battery profile.
-## Serializes cleanly to/from versioned JSON in `res://data/frames/` and `user://custom/frames/`.
+## Parametric airframe, propulsion, structural cross-section, hardpoints, bus/power budgets,
+## and battery profile. Serializes cleanly to/from versioned JSON in `res://data/frames/`
+## and `user://custom/frames/`.
 
 const SCHEMA_VERSION: int = 1
 
@@ -45,6 +46,14 @@ const SCHEMA_VERSION: int = 1
 @export var battery_internal_resistance_ohm: float = 0.045
 @export var cruise_speed_mps: float = 5.0
 
+@export_group("Hardpoints & Companion Budgets")
+## Each hardpoint dict:
+## {"id": "NOSE_BAY", "label": "Nose Bay", "pos_m": [0.0, 0.014, -0.075],
+##  "max_size_m": [0.11, 0.06, 0.06], "max_mass_g": 200.0, "capacity": 3}
+@export var hardpoints: Array[Dictionary] = []
+## Companion sled bus & power rail limits (defaults to CORVON H743 + RPi 5 + Hailo-8L dev mule)
+@export var bus_budget: Dictionary = {}
+
 
 func get_min_arm_length_mm() -> float:
 	## Minimum arm radius so adjacent props maintain tip_clearance_mm in X-frame.
@@ -58,6 +67,94 @@ func get_effective_arm_length_mm() -> float:
 
 func get_diagonal_span_mm() -> float:
 	return get_effective_arm_length_mm() * 2.0
+
+
+func get_effective_hardpoints() -> Array[Dictionary]:
+	if not hardpoints.is_empty():
+		return hardpoints
+	return create_default_hardpoints(get_effective_arm_length_mm())
+
+
+func get_hardpoint(hp_id: String) -> Dictionary:
+	for hp in get_effective_hardpoints():
+		if str(hp.get("id", "")) == hp_id:
+			return hp
+	return {}
+
+
+func get_effective_bus_budget() -> Dictionary:
+	var base: Dictionary = create_default_bus_budget()
+	for k in bus_budget.keys():
+		base[k] = bus_budget[k]
+	return base
+
+
+static func create_default_hardpoints(arm_len_mm: float = 135.0) -> Array[Dictionary]:
+	## Default physical mounting bays/rails; future custom/imported CAD frames override these in JSON.
+	var scale_f: float = clampf(arm_len_mm / 135.0, 0.85, 1.45)
+	return [
+		{
+			"id": "NOSE_BAY",
+			"label": "Nose Bay",
+			"pos_m": [0.0, 0.011, snappedf(-0.072 * scale_f, 0.001)],
+			"max_size_m": [0.115, 0.065, 0.060],
+			"max_mass_g": 200.0,
+			"capacity": 3,
+		},
+		{
+			"id": "TOP_MAST",
+			"label": "Top Mast",
+			"pos_m": [0.0, 0.064, 0.0],
+			"max_size_m": [0.095, 0.075, 0.095],
+			"max_mass_g": 180.0,
+			"capacity": 1,
+		},
+		{
+			"id": "BELLY_BAY",
+			"label": "Belly Bay",
+			"pos_m": [0.0, -0.040, 0.0],
+			"max_size_m": [0.095, 0.045, 0.095],
+			"max_mass_g": 160.0,
+			"capacity": 2,
+		},
+		{
+			"id": "LEFT_RAIL",
+			"label": "Left Rail",
+			"pos_m": [snappedf(-0.060 * scale_f, 0.001), 0.018, 0.0],
+			"max_size_m": [0.060, 0.055, 0.090],
+			"max_mass_g": 120.0,
+			"capacity": 1,
+		},
+		{
+			"id": "RIGHT_RAIL",
+			"label": "Right Rail",
+			"pos_m": [snappedf(0.060 * scale_f, 0.001), 0.018, 0.0],
+			"max_size_m": [0.060, 0.055, 0.090],
+			"max_mass_g": 120.0,
+			"capacity": 1,
+		},
+		{
+			"id": "REAR_BAY",
+			"label": "Rear Bay",
+			"pos_m": [0.0, 0.022, snappedf(0.064 * scale_f, 0.001)],
+			"max_size_m": [0.090, 0.085, 0.065],
+			"max_mass_g": 160.0,
+			"capacity": 2,
+		},
+	]
+
+
+static func create_default_bus_budget() -> Dictionary:
+	## CORVON H743 + Raspberry Pi 5 + Hailo-8L dev-mule peripheral I/O & power rail caps.
+	return {
+		"usb": 2,
+		"uart": 4,
+		"spi": 2,
+		"i2c": 4,
+		"ethernet": 1,
+		"rail_5v_w": 15.0,
+		"rail_12v_w": 24.0,
+	}
 
 
 func get_area_moment_of_inertia_mm4() -> float:
@@ -113,6 +210,8 @@ func to_dict() -> Dictionary:
 		"battery_mass_g": battery_mass_g,
 		"battery_internal_resistance_ohm": battery_internal_resistance_ohm,
 		"cruise_speed_mps": cruise_speed_mps,
+		"hardpoints": get_effective_hardpoints().duplicate(true),
+		"bus_budget": get_effective_bus_budget().duplicate(true),
 	}
 
 
@@ -153,4 +252,20 @@ static func from_dict(d: Dictionary, p_source_path: String = "", p_is_custom: bo
 	a.battery_mass_g = float(d.get("battery_mass_g", 245.0))
 	a.battery_internal_resistance_ohm = float(d.get("battery_internal_resistance_ohm", 0.045))
 	a.cruise_speed_mps = float(d.get("cruise_speed_mps", 5.0))
+
+	var raw_hps: Variant = d.get("hardpoints", [])
+	if raw_hps is Array and not (raw_hps as Array).is_empty():
+		var typed_hps: Array[Dictionary] = []
+		for hp in raw_hps:
+			if hp is Dictionary:
+				typed_hps.append((hp as Dictionary).duplicate(true))
+		a.hardpoints = typed_hps
+	else:
+		a.hardpoints = create_default_hardpoints(a.get_effective_arm_length_mm())
+
+	var raw_bus: Variant = d.get("bus_budget", {})
+	if raw_bus is Dictionary and not (raw_bus as Dictionary).is_empty():
+		a.bus_budget = (raw_bus as Dictionary).duplicate(true)
+	else:
+		a.bus_budget = create_default_bus_budget()
 	return a

@@ -36,5 +36,20 @@
   "driver_profile": {
     "tier": 0,
     "failsafe": "HARD_KILL_SWITCH"
+  },
+  "preferred_hardpoint": "REAR_BAY",
+  "compatible_hardpoints": [
+    "REAR_BAY",
+    "LEFT_RAIL",
+    "RIGHT_RAIL"
+  ],
+  "mount_offset_m": [
+    0.0,
+    0.003,
+    -0.006
+  ],
+  "power_rail": "5v",
+  "bus_ports": {
+    "uart": 1
   }
 }

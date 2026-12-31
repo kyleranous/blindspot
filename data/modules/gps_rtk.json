@@ -36,5 +36,21 @@
   "driver_profile": {
     "baud": 115200,
     "gnss_mode": "GPS_DENIED_BY_DEFAULT"
+  },
+  "preferred_hardpoint": "REAR_BAY",
+  "compatible_hardpoints": [
+    "REAR_BAY",
+    "TOP_MAST",
+    "LEFT_RAIL",
+    "RIGHT_RAIL"
+  ],
+  "mount_offset_m": [
+    0.0,
+    0.052,
+    -0.012
+  ],
+  "power_rail": "5v",
+  "bus_ports": {
+    "uart": 1
   }
 }

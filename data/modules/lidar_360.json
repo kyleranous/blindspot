@@ -57,5 +57,18 @@
     "baud": 460800,
     "ros2_node": "rplidar_composition",
     "topic": "/scan"
+  },
+  "preferred_hardpoint": "TOP_MAST",
+  "compatible_hardpoints": [
+    "TOP_MAST"
+  ],
+  "mount_offset_m": [
+    0.0,
+    0.004,
+    0.0
+  ],
+  "power_rail": "5v",
+  "bus_ports": {
+    "uart": 1
   }
 }

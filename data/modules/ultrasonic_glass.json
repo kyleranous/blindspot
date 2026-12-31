@@ -37,5 +37,21 @@
     "range_m": 2.2,
     "freq_khz": 175,
     "topic": "/sonar/glass_barriers"
+  },
+  "preferred_hardpoint": "NOSE_BAY",
+  "compatible_hardpoints": [
+    "NOSE_BAY",
+    "TOP_MAST",
+    "LEFT_RAIL",
+    "RIGHT_RAIL"
+  ],
+  "mount_offset_m": [
+    0.0,
+    0.028,
+    0.02
+  ],
+  "power_rail": "5v",
+  "bus_ports": {
+    "i2c": 1
   }
 }

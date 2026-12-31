@@ -497,17 +497,14 @@ func _on_configuration_changed(trade_study: Dictionary, _active_mods: Array[Dron
 		"[color=#94a3b8]Mass:[/color] [b]%.0f g[/b] (Mods: %.0fg)  |  [color=#94a3b8]Span:[/color] %.0f mm\n" % [
 			cur["total_mass_g"], cur["modules_mass_g"], cur["diagonal_span_mm"]
 		]
-		+ "[color=%s]T/W Ratio: [b]%.2f : 1[/b] (req >=2.0)[/color]\n" % [tw_col, cur["tw_ratio"]]
-		+ "[color=%s]Range (25%% rsv): [b]%.0f m[/b] (Hover %.1f min)[/color]\n" % [
-			rng_col, cur["total_path_range_m"], cur["hover_time_min"]
+		+ "[color=%s]T/W: [b]%.2f:1[/b][/color]  |  [color=%s]Range: [b]%.0f m[/b] (%.1fm)[/color]\n" % [
+			tw_col, cur["tw_ratio"], rng_col, cur["total_path_range_m"], cur["hover_time_min"]
 		]
-		+ "[color=%s]Arm Deflection: [b]%.2f mm[/b] | SF: [b]%.2f[/b][/color]\n" % [
-			str_col, cur["tip_deflection_mm"], cur["safety_factor"]
+		+ "[color=%s]Defl: [b]%.2f mm[/b] | SF: [b]%.2f[/b][/color]  |  [color=%s]Max Pay: [b]%.0f g[/b][/color]\n" % [
+			str_col, cur["tip_deflection_mm"], cur["safety_factor"], overall_col, float(trade_study.get("max_payload_g", 0.0))
 		]
-		+ "[color=%s]25g Sweep Max Payload: [b]%.0f g[/b][/color]\n" % [
-			overall_col, float(trade_study.get("max_payload_g", 0.0))
-		]
-		+ "[color=#fbbf24]Bottleneck: %s[/color]" % str(trade_study.get("bottleneck", "NONE"))
+		+ TradeStudySolver.format_integration_bbcode(cur) + "\n"
+		+ "[color=#fbbf24]Status: %s[/color]" % str(trade_study.get("bottleneck", "NONE"))
 	)
 
 
