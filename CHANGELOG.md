@@ -6,6 +6,38 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), wit
 
 ---
 
+## [0.1.4a] — 2026-12-31
+
+_Tracked via [GitHub Milestone `0.1.4a`](https://github.com/kyleranous/blindspot/milestone/2)._
+
+### Added
+- **Parametric Frame CAD, 3D Structural Stress Heatmap, SVG/DXF/STL/OBJ Export & STEP/DXF/DWG Import ([#11](https://github.com/kyleranous/blindspot/issues/11)):**
+  - Added [frame_cad_engine.gd](scripts/core/frame_cad_engine.gd) (`FrameCadEngine`) providing parametric material presets (`BC-Flute Cardboard`, `PETG`, `PA12-CF Nylon`, `3K Carbon Fiber`, `6061-T6 Aluminum`), automated frame mass estimation, live structural FEA (cantilever bending, Bredt torsional twist angle, fundamental cantilever natural frequency with `<45 Hz` resonance warning, and 8-station von Mises stress ratios), and a vertex-colored 3D Stress Heatmap mesh generator (`green → yellow → orange → red`, `vertex_color_is_srgb = true`).
+  - Added 2D & 3D CAD exporters (`export_svg_2d`, `export_dxf_2d` R12, `export_stl_3d` ASCII, `export_obj_3d`) writing to `user://exports/cad/`, plus external CAD import (`import_cad_file`) supporting `.step`/`.stp` (ISO 10303-21 `PRODUCT` + `CARTESIAN_POINT`), `.dxf` (ASCII `LINE`/`CIRCLE`), `.dwg` (header detection + automatic LibreDWG `dwg2dxf` conversion when installed), `.stl` (ASCII & binary), and `.obj` with live 3D Workbench preview overlays.
+  - Added 4th **`Frame CAD`** studio tab to [workbench_designer_modal.tscn](scenes/ui/workbench_designer_modal.tscn) & [workbench_designer_modal.gd](scripts/ui/workbench_designer_modal.gd) (wired in [main_simulator.gd](scripts/main_simulator.gd)), plus **`Frame CAD & FEA`** launcher and live **`Stress Map: Off / 2.5G Flight / 5.0G Crash`** selector in [main_menu.tscn](scenes/ui/main_menu.tscn), [main_menu.gd](scripts/ui/main_menu.gd), and [quadcopter_controller.gd](scripts/drone/quadcopter_controller.gd).
+- **Live 3D Component Preview in Hardware Designer ([#23](https://github.com/kyleranous/blindspot/issues/23)):**
+  - Added an orbiting 3D `SubViewport` turntable preview inside [workbench_designer_modal.tscn](scenes/ui/workbench_designer_modal.tscn) / [workbench_designer_modal.gd](scripts/ui/workbench_designer_modal.gd) that updates in real time as you edit **Motor** (`stator_size` bell, copper windings, M5 shaft, phase wires), **Propeller** (diameter, geometric blade pitch twist, 2–6 blades, chord, optional cinewhoop duct), and **Sensor / Module** dimensions & colors.
+- **In-Flight HUD Feedback Button ([#25](https://github.com/kyleranous/blindspot/issues/25)):**
+  - Added a direct **`Feedback`** button to the top-right in-flight GCS HUD bar ([gcs_hud.tscn](scenes/ui/gcs_hud.tscn) / [gcs_hud.gd](scripts/ui/gcs_hud.gd)) so testers can submit bug reports & feature ideas anytime while the simulation is running.
+
+### Fixed
+- **Prioritized Yaw-Desaturated Control Allocation (`PropulsionSolver` / `QuadcopterController`):**
+  - Replaced unprioritized motor clamping in [propulsion_solver.gd](scripts/core/propulsion_solver.gd) with PX4/Betaflight-style **Prioritized Control Allocation** (Collective Thrust → Roll/Pitch → Analytical Yaw Desaturation) and realistic ESC idle floor (`min(4%, 12g)`) plus realistic physical yaw torque caps in [quadcopter_controller.gd](scripts/drone/quadcopter_controller.gd), eliminating yaw-induced vertical thrust spikes and pitch/roll cross-coupling during turns and high-T/W motor swaps.
+- **4-Tier A* Pathing & Floor-2 RTH Recovery Fallback ([#24](https://github.com/kyleranous/blindspot/issues/24)):**
+  - Upgraded [autonomy_navigator.gd](scripts/drone/autonomy_navigator.gd) so critical navigation (`RTH`, `STAIR_TRANSITION`, `CLICK_TO_MOVE`) never freezes indefinitely on `PATH_BLOCKED`: **Tier 1** strict inflated A* (allowing unknown cells & wall-adjacent start/goal escape) → **Tier 2** tight-clearance A* (`hard_r = 0` with steep wall-hug penalty for narrow stairwells) → **Tier 3** visited breadcrumb trail backtrack (`trail_points`) → **Tier 4** VFH+ reactive obstacle-avoidance recovery.
+- **Deployable Field-Repair Base Profile Export (PX4, ArduPilot & TOML/JSON, [#10](https://github.com/kyleranous/blindspot/issues/10)):**
+  - Added [field_profile_exporter.gd](scripts/core/field_profile_exporter.gd) (`FieldProfileExporter`) exporting a complete 5-file deployment bundle under `user://exports/field_profiles/<airframe>_<timestamp>/`:
+    - `blindspot_field_profile.json` & `blindspot_field_profile.toml` (firmware-agnostic manifest with FRD CG/rotor geometry, per-arm hover throttle/mixer scales, envelope derating, and structured **2.5 s Liftoff Balance Check** acceptance & auto-abort thresholds).
+    - `px4_ca_overlay.params` (QGroundControl-compatible PX4 Control Allocation `CA_ROTOR0..3_{PX,PY,PZ,CT,KM}` shifted to true FRD CG + `MPC_TILTMAX_AIR`, `MPC_XY_VEL_MAX`, `MC_*RATE_MAX`).
+    - `ardupilot_field_overlay.param` (Mission Planner / MAVProxy `MOT_THST_HOVER`, `ANGLE_MAX`, `WPNAV_SPEED`, `ATC_ANG_*_P`, `INS_POS1_{X,Y,Z}`, `SCR_ENABLE`) + companion `ardupilot_asymmetric_mixer.lua` H743 script running the live 2.5 s Liftoff Balance Check state machine.
+  - Added one-click **`Export Field-Repair Profile (PX4 / ArduPilot / TOML)`** actions in both Workbench ([main_menu.tscn](scenes/ui/main_menu.tscn) / [main_menu.gd](scripts/ui/main_menu.gd)) and the in-flight GCS Bay Drawer ([gcs_hud.tscn](scenes/ui/gcs_hud.tscn) / [gcs_hud.gd](scripts/ui/gcs_hud.gd)).
+- **Per-Arm Asymmetric Propulsion Physics (`M1–M4`) & Saturation/Yaw Solver ([#9](https://github.com/kyleranous/blindspot/issues/9)):**
+  - Added [propulsion_solver.gd](scripts/core/propulsion_solver.gd) (`PropulsionSolver`) modeling individual `M1 (FR)`–`M4 (FL)` motor/prop thrust scaling, reaction yaw-torque coefficients ($k_q$), frame topology geometry (`true_x`, `wide_x`, `deadcat`, `h_frame`), exact `4×4` Control Effectiveness Matrix $B$ around the shifted 3D CG, hover equilibrium throttle/mixer solve, saturation margin, yaw bias, and automatic flight-envelope derating (`SYMMETRIC` / `ASYMMETRIC_SAFE` / `DERATED_FIELD_REPAIR` / `UNSAFE_MISMATCH`).
+  - Extended [airframe_config.gd](scripts/core/airframe_config.gd) and [trade_study_solver.gd](scripts/core/trade_study_solver.gd) with per-arm motor/prop overrides (`arm_motor_ids`, `arm_prop_ids`), per-arm mass moments in true 3D CG calculation, per-arm prop-disc clearance checks, and live mixer hover throttle/derate telemetry.
+  - Wired real `4×4` wrench allocation with physical motor thrust clamping (`allocate_wrench`), auto-derated tilt envelope, multi-topology arm rendering, and per-arm 3D prop blade count / radius / amber-magenta spare-arm highlighting in [quadcopter_controller.gd](scripts/drone/quadcopter_controller.gd), plus collapsible **`Field Repair — Per-Arm Overrides (M1–M4)`** controls in [main_menu.tscn](scenes/ui/main_menu.tscn) & [main_menu.gd](scripts/ui/main_menu.gd).
+
+---
+
 ## [0.1.3a] — 2026-12-31
 
 ### Added

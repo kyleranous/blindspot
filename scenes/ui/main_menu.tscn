@@ -313,10 +313,62 @@ layout_mode = 2
 size_flags_horizontal = 3
 clip_text = true
 
+[node name="ShopPerArmToggleBtn" type="Button" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+alignment = 0
+text = "▸ Field Repair — Per-Arm Overrides (M1–M4)"
+
+[node name="ShopPerArmBox" type="VBoxContainer" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="ShopPerArmRows" type="VBoxContainer" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox/ShopPerArmBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="ShopResetArmsBtn" type="Button" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox/ShopPerArmBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Reset All Arms to Symmetric 4x"
+
 [node name="OpenDesignerBtn" type="Button" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "+ Design Custom Sensor / Motor / Prop (JSON)"
+text = "+ Design Custom Sensor / Motor / Prop / Frame (JSON)"
+
+[node name="ShopCadRow" type="HBoxContainer" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="OpenFrameCadBtn" type="Button" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox/ShopCadRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Frame CAD & FEA"
+
+[node name="ShopHeatmapSelect" type="OptionButton" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox/ShopCadRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+clip_text = true
+
+[node name="ShopExportProfileBtn" type="Button" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Export Field-Repair Profile (PX4 / ArduPilot / TOML)"
+
+[node name="ShopExportStatusLbl" type="Label" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.45, 0.90, 0.66, 1)
+theme_override_font_sizes/font_size = 10
+autowrap_mode = 3
 
 [node name="ShopPayloadRow" type="HBoxContainer" parent="MenuRoot/DroneShopPanel/ShopVBox/ShopScroll/ShopScrollVBox"]
 layout_mode = 2
@@ -369,8 +421,8 @@ layout_mode = 2
 bbcode_enabled = true
 fit_content = true
 theme_override_font_sizes/normal_font_size = 10
-text = "[color=#fbbf24][b]Next Up (0.1.4a) — Field-Repair & Frame CAD[/b][/color]
-Per-arm asymmetric motor/prop solver (M1–M4), PX4/ArduPilot base profile export, parametric frame CAD with 3D stress heatmap, and DWG/STEP import."
+text = "[color=#38bdf8][b]Blindspot 0.1.4a — Field-Repair & Frame CAD Studio[/b][/color]
+Per-arm asymmetric motor/prop solver (M1–M4), PX4/ArduPilot/TOML export, parametric Frame CAD with 3D FEA stress heatmap, SVG/DXF/STL/OBJ export & STEP/DXF/DWG import."
 
 [node name="BottomActionBar" type="PanelContainer" parent="MenuRoot"]
 layout_mode = 1

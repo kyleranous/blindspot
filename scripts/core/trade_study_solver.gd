@@ -30,7 +30,14 @@ static func evaluate(
 			modules_mass_g += mod.mass_g
 			modules_power_w += mod.power_draw_w
 
-	var propulsion_mass_g: float = 4.0 * airframe.motor_mass_each_g
+	## Resolve per-arm motor & propeller specs (supports field-repair asymmetric builds!)
+	var arm_comp: Dictionary = PropulsionSolver.resolve_arm_components(airframe)
+	var arm_motors: Array[MotorConfig] = arm_comp["motors"]
+	var arm_props: Array[PropellerConfig] = arm_comp["props"]
+	var propulsion_mass_g: float = 0.0
+	for i in range(4):
+		propulsion_mass_g += arm_motors[i].mass_g + arm_props[i].mass_g
+
 	var total_mass_g: float = (
 		airframe.frame_mass_g
 		+ airframe.sled_base_mass_g
@@ -39,12 +46,20 @@ static func evaluate(
 		+ modules_mass_g
 		+ extra_payload_g
 	)
-	var total_max_thrust_g: float = 4.0 * airframe.max_thrust_per_motor_g
+
+	## Physical Hardpoints, Per-Arm Prop Clearance, Companion Bus/Power Budgets & True 3D CG
+	var integration: Dictionary = evaluate_hardware_integration(airframe, active_modules, extra_payload_g, hardpoint_assignments)
+	var cg_offset_m: Vector3 = (integration["cg_offset_mm"] as Vector3) / 1000.0
+	var prop_sol: Dictionary = PropulsionSolver.solve(airframe, total_mass_g, cg_offset_m)
+	var asymmetry_pass: bool = bool(prop_sol["asymmetry_pass"])
+
+	var total_max_thrust_g: float = float(prop_sol["total_max_thrust_g"])
 	var tw_ratio: float = total_max_thrust_g / maxf(total_mass_g, 1.0)
 	var tw_pass: bool = tw_ratio >= MIN_TW_RATIO
 
-	## Power & 1 km Range Model
-	var hover_prop_power_w: float = total_mass_g / maxf(airframe.hover_efficiency_g_per_w, 1.0)
+	## Power & 1 km Range Model (using true per-arm average hover efficiency)
+	var eff_g_per_w: float = maxf(float(prop_sol["avg_hover_efficiency_g_per_w"]), 1.0)
+	var hover_prop_power_w: float = total_mass_g / eff_g_per_w
 	var cruise_prop_power_w: float = hover_prop_power_w * 1.18
 	var avionics_power_w: float = airframe.avionics_base_power_w + modules_power_w
 	var total_hover_power_w: float = hover_prop_power_w + avionics_power_w
@@ -55,7 +70,7 @@ static func evaluate(
 	var hover_time_min: float = (usable_energy_wh / maxf(total_hover_power_w, 1.0)) * 60.0
 	var cruise_time_min: float = (usable_energy_wh / maxf(total_cruise_power_w, 1.0)) * 60.0
 	var usable_cruise_s: float = cruise_time_min * 60.0 * (1.0 - RANGE_RESERVE_FRACTION)
-	var total_path_range_m: float = usable_cruise_s * airframe.cruise_speed_mps
+	var total_path_range_m: float = usable_cruise_s * airframe.cruise_speed_mps * float(prop_sol["speed_scale"])
 	var round_trip_radius_m: float = total_path_range_m * 0.5
 	var one_way_1km_pass: bool = total_path_range_m >= TARGET_ONE_WAY_RANGE_M
 	var round_trip_1km_pass: bool = round_trip_radius_m >= TARGET_ONE_WAY_RANGE_M
@@ -63,7 +78,11 @@ static func evaluate(
 	## Cantilever Arm Deflection & Bending Stress (2.5G maneuver load per arm)
 	var arm_total_mm: float = airframe.get_effective_arm_length_mm()
 	var cantilever_len_mm: float = maxf(arm_total_mm - 42.0, 40.0) ## Outside gusseted hub
-	var maneuver_load_g: float = minf((total_mass_g / 4.0) * 2.5, airframe.max_thrust_per_motor_g)
+	var peak_arm_thrust_g: float = 0.0
+	var arm_max_n: PackedFloat32Array = prop_sol["arm_max_thrust_n"]
+	for i in range(4):
+		peak_arm_thrust_g = maxf(peak_arm_thrust_g, (arm_max_n[i] / GRAVITY) * 1000.0)
+	var maneuver_load_g: float = minf((total_mass_g / 4.0) * 2.5, maxf(peak_arm_thrust_g, airframe.max_thrust_per_motor_g))
 	var load_n: float = (maneuver_load_g / 1000.0) * GRAVITY
 	var inertia_mm4: float = maxf(airframe.get_area_moment_of_inertia_mm4(), 0.01)
 	var e_mpa: float = maxf(airframe.youngs_modulus_mpa, 1.0)
@@ -83,19 +102,25 @@ static func evaluate(
 	var safety_factor: float = effective_yield_mpa / maxf(bending_stress_mpa, 0.001)
 	var structural_pass: bool = (tip_deflection_mm <= MAX_DEFLECTION_MM) and (safety_factor >= MIN_SAFETY_FACTOR)
 
-	## Physical Hardpoints, Prop Clearance, Companion Bus/Power Budgets & True 3D CG
-	var integration: Dictionary = evaluate_hardware_integration(airframe, active_modules, extra_payload_g, hardpoint_assignments)
 	var hardpoints_pass: bool = bool(integration["hardpoints_pass"])
 	var prop_clearance_pass: bool = bool(integration["prop_clearance_pass"])
 	var bus_budget_pass: bool = bool(integration["bus_budget_pass"])
 	var cg_pass: bool = bool(integration["cg_pass"])
 
-	var flight_physics_pass: bool = tw_pass and structural_pass and one_way_1km_pass
+	var combined_warnings := PackedStringArray()
+	for w in (integration["warnings"] as PackedStringArray):
+		combined_warnings.append(w)
+	for w in (prop_sol["warnings"] as PackedStringArray):
+		combined_warnings.append(w)
+
+	var flight_physics_pass: bool = tw_pass and structural_pass and one_way_1km_pass and asymmetry_pass
 	var all_pass: bool = flight_physics_pass and hardpoints_pass and prop_clearance_pass and bus_budget_pass and cg_pass
 
 	var bottleneck: String = "NONE (ALL PASS)"
 	if not tw_pass:
 		bottleneck = "THRUST (<2:1 T/W)"
+	elif not asymmetry_pass:
+		bottleneck = "ASYMMETRIC PROPULSION"
 	elif not structural_pass:
 		bottleneck = "STRUCTURAL (DEFLECTION/SF)"
 	elif not prop_clearance_pass:
@@ -136,6 +161,8 @@ static func evaluate(
 		"prop_clearance_pass": prop_clearance_pass,
 		"bus_budget_pass": bus_budget_pass,
 		"cg_pass": cg_pass,
+		"asymmetry_pass": asymmetry_pass,
+		"propulsion": prop_sol,
 		"cg_offset_mm": integration["cg_offset_mm"],
 		"cg_horiz_mm": integration["cg_horiz_mm"],
 		"cg_max_horiz_mm": integration["cg_max_horiz_mm"],
@@ -145,7 +172,7 @@ static func evaluate(
 		"hardpoint_usage": integration["hardpoint_usage"],
 		"module_positions_m": integration["module_positions_m"],
 		"module_hardpoints": integration["module_hardpoints"],
-		"warnings": integration["warnings"],
+		"warnings": combined_warnings,
 		"all_pass": all_pass,
 		"flight_physics_pass": flight_physics_pass,
 		"bottleneck": bottleneck,
@@ -191,25 +218,25 @@ static func evaluate_hardware_integration(
 	var resolved_hps: Dictionary = {}
 	var seen_eeprom: Dictionary = {}
 
-	var arm_m: float = airframe.get_effective_arm_length_mm() / 1000.0
-	var prop_r_m: float = (airframe.prop_diameter_mm / 1000.0) * 0.5
-	var arm_tips_xz: Array[Vector2] = []
-	for deg in [45.0, 135.0, 225.0, 315.0]:
-		var a_rad: float = deg_to_rad(float(deg))
-		arm_tips_xz.append(Vector2(sin(a_rad) * arm_m, -cos(a_rad) * arm_m))
+	var arm_tips_3d: Array[Vector3] = PropulsionSolver.get_arm_positions_m(airframe)
+	var arm_comp: Dictionary = PropulsionSolver.resolve_arm_components(airframe)
+	var arm_motors: Array[MotorConfig] = arm_comp["motors"]
+	var arm_props: Array[PropellerConfig] = arm_comp["props"]
 
-	## Mass moments for true 3D CG (meters * grams)
+	## Mass moments for true 3D CG (meters * grams) — uses exact per-arm motor+prop masses at arm tips!
 	var weighted_pos_gm: Vector3 = Vector3.ZERO
 	var total_cg_mass_g: float = 0.0
-	## Frame hub (0,0,0), carrier sled (0, 0.028, 0), battery (0, -0.028, 0), 4 symmetric motors (0, 0.018, 0)
 	weighted_pos_gm += Vector3(0.0, 0.0, 0.0) * airframe.frame_mass_g
 	total_cg_mass_g += airframe.frame_mass_g
 	weighted_pos_gm += Vector3(0.0, 0.028, 0.0) * airframe.sled_base_mass_g
 	total_cg_mass_g += airframe.sled_base_mass_g
 	weighted_pos_gm += Vector3(0.0, -0.028, 0.0) * airframe.battery_mass_g
 	total_cg_mass_g += airframe.battery_mass_g
-	weighted_pos_gm += Vector3(0.0, 0.018, 0.0) * (4.0 * airframe.motor_mass_each_g)
-	total_cg_mass_g += 4.0 * airframe.motor_mass_each_g
+	for i in range(4):
+		var m_tip_g: float = arm_motors[i].mass_g + arm_props[i].mass_g
+		var m_pos: Vector3 = arm_tips_3d[i] + Vector3(0.0, 0.018, 0.0)
+		weighted_pos_gm += m_pos * m_tip_g
+		total_cg_mass_g += m_tip_g
 	if extra_payload_g > 0.0:
 		weighted_pos_gm += Vector3(0.0, -0.045, 0.0) * extra_payload_g
 		total_cg_mass_g += extra_payload_g
@@ -254,16 +281,18 @@ static func evaluate_hardware_integration(
 		weighted_pos_gm += mod_pos_m * mod.mass_g
 		total_cg_mass_g += mod.mass_g
 
-		## 2. True 3D AABB-to-rotor-disc clearance check
+		## 2. True 3D AABB-to-rotor-disc clearance check (per-arm topology & spare prop radius!)
 		var half_sz: Vector3 = mod.visual_size * 0.5
 		var box_min: Vector3 = mod_pos_m - half_sz
 		var box_max: Vector3 = mod_pos_m + half_sz
 		var mod_min_clr_mm: float = 999.0
-		for tip_xz in arm_tips_xz:
+		for i in range(4):
+			var tip_xz := Vector2(arm_tips_3d[i].x, arm_tips_3d[i].z)
+			var arm_prop_r_m: float = (arm_props[i].diameter_mm / 1000.0) * 0.5
 			var px: float = clampf(tip_xz.x, box_min.x, box_max.x)
 			var py: float = clampf(PROP_PLANE_Y_M, box_min.y, box_max.y)
 			var pz: float = clampf(tip_xz.y, box_min.z, box_max.z)
-			var horiz_d: float = maxf(0.0, Vector2(px - tip_xz.x, pz - tip_xz.y).length() - prop_r_m)
+			var horiz_d: float = maxf(0.0, Vector2(px - tip_xz.x, pz - tip_xz.y).length() - arm_prop_r_m)
 			var vert_d: float = maxf(0.0, absf(py - PROP_PLANE_Y_M) - PROP_DISC_HALF_H_M)
 			var clr_mm: float = sqrt(horiz_d * horiz_d + vert_d * vert_d) * 1000.0
 			mod_min_clr_mm = minf(mod_min_clr_mm, clr_mm)
@@ -411,6 +440,22 @@ static func format_integration_bbcode(cur: Dictionary) -> String:
 			float(bu.get("rail_12v_w", 0.0)), float(bl.get("rail_12v_w", 24.0)),
 		]
 	)
+	var prop_sol: Variant = cur.get("propulsion", {})
+	if prop_sol is Dictionary and not (prop_sol as Dictionary).is_empty():
+		var ps: Dictionary = prop_sol as Dictionary
+		var is_asym: bool = bool(ps.get("is_asymmetric", false))
+		var asym_ok: bool = bool(ps.get("asymmetry_pass", true))
+		var st: String = str(ps.get("status", "SYMMETRIC"))
+		if is_asym or not asym_ok or st != "SYMMETRIC":
+			var ht: PackedFloat32Array = ps.get("hover_throttles", PackedFloat32Array([0.25, 0.25, 0.25, 0.25]))
+			var margin_pct: float = float(ps.get("saturation_margin", 0.5)) * 100.0
+			var tilt_cap: float = float(ps.get("max_tilt_deg", 24.0))
+			var p_col: String = "#4ade80" if st == "ASYMMETRIC_SAFE" else ("#fbbf24" if st == "DERATED_FIELD_REPAIR" else "#f87171")
+			lines.append(
+				"[color=%s]Mixer (%s): M1-4 [b]%.0f/%.0f/%.0f/%.0f%%[/b] · Mgn %.0f%% · MaxTilt %.0f°[/color]" % [
+					p_col, st, ht[0] * 100.0, ht[1] * 100.0, ht[2] * 100.0, ht[3] * 100.0, margin_pct, tilt_cap
+				]
+			)
 	var warns: Variant = cur.get("warnings", PackedStringArray())
 	if warns is PackedStringArray and not (warns as PackedStringArray).is_empty():
 		var w_list: PackedStringArray = warns as PackedStringArray

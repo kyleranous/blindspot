@@ -34,6 +34,7 @@ var _has_pending_update: bool = false
 @onready var _bay_toggle_btn: Button = %BayToggleBtn
 @onready var _log_toggle_btn: Button = %LogToggleBtn
 @onready var _menu_return_btn: Button = %MenuReturnBtn
+@onready var _top_feedback_btn: Button = %TopFeedbackBtn
 @onready var _help_toggle_btn: Button = %HelpToggleBtn
 
 @onready var _update_banner: PanelContainer = %UpdateBanner
@@ -61,6 +62,7 @@ var _has_pending_update: bool = false
 @onready var _module_check_list: VBoxContainer = %ModuleCheckList
 @onready var _gps_toggle_btn: CheckButton = %GpsToggleBtn
 @onready var _sitl_toggle_btn: CheckButton = %SitlToggleBtn
+@onready var _export_field_profile_btn: Button = %ExportFieldProfileBtn
 @onready var _export_svg_btn: Button = %ExportSvgBtn
 @onready var _export_status_lbl: Label = %ExportStatusLbl
 
@@ -126,6 +128,9 @@ func _connect_ui_signals() -> void:
 	_menu_return_btn.pressed.connect(func() -> void:
 		main_menu_requested.emit()
 	)
+	_top_feedback_btn.pressed.connect(func() -> void:
+		feedback_requested.emit()
+	)
 	_help_toggle_btn.toggled.connect(func(on: bool) -> void:
 		_help_modal.visible = on
 		layer = 20 if on else 1
@@ -173,6 +178,7 @@ func _connect_ui_signals() -> void:
 		if _drone != null:
 			_drone.sitl_bridge.enabled = on
 	)
+	_export_field_profile_btn.pressed.connect(_on_export_field_profile_pressed)
 	_export_svg_btn.pressed.connect(_on_export_svg_pressed)
 
 	_takeoff_btn.pressed.connect(func() -> void:
@@ -449,6 +455,22 @@ func _on_drone_floor_changed(new_floor: int) -> void:
 	if _slam_floor_btn != null:
 		_slam_floor_btn.text = "F%d" % (new_floor + 1)
 	viewed_floor_changed.emit(new_floor)
+
+
+func _on_export_field_profile_pressed() -> void:
+	if _drone == null:
+		return
+	var res: Dictionary = FieldProfileExporter.export_bundle(
+		_drone.airframe,
+		_drone.get_active_modules(),
+		_drone.last_trade_study,
+		_drone.extra_payload_g,
+		_drone.module_hardpoints
+	)
+	if bool(res.get("ok", false)):
+		_export_status_lbl.text = "Exported 5 field-repair files [%s] -> %s" % [str(res["status"]), str(res["bundle_dir"])]
+	else:
+		_export_status_lbl.text = "Field profile export failed: %s" % str(res.get("error", "unknown"))
 
 
 func _on_export_svg_pressed() -> void:

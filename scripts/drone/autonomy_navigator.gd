@@ -909,7 +909,7 @@ func _step_stair_transition(delta: float, drone_pos: Vector3, drone_yaw: float) 
 				"target_yaw": drone_yaw,
 				"motors_armed": true,
 			}
-		if _drone_pos_xz.distance_to(entry_pt) < 0.55:
+		if _drone_pos_xz.distance_to(entry_pt) < 0.72:
 			_stair_stage = 1
 			current_path_world = PackedVector2Array([exit_pt])
 			active_target_world = exit_pt
@@ -1233,7 +1233,8 @@ func _step_waypoint_follow(delta: float, drone_pos: Vector3, drone_yaw: float, i
 	_path_replan_timer_s -= delta
 	if _path_replan_timer_s <= 0.0:
 		_path_replan_timer_s = 2.5
-		var ok: bool = _plan_path_to(goal, current_floor)
+		var is_critical_nav: bool = is_rth or (_floor_transition_target >= 0) or (current_mode == FlightMode.CLICK_TO_MOVE)
+		var ok: bool = _plan_path_to(goal, current_floor, is_critical_nav)
 		if not ok:
 			var is_outdoor_corridor: bool = (recon_policy != ReconPolicy.INDOOR_MULTI_FLOOR and current_mode == FlightMode.AUTO_RECON)
 			if is_outdoor_corridor:
@@ -1250,8 +1251,15 @@ func _step_waypoint_follow(delta: float, drone_pos: Vector3, drone_yaw: float, i
 					"target_yaw": drone_yaw,
 					"motors_armed": true,
 				}
+			elif is_critical_nav:
+				## Tier 4 Recovery (RTH / Stair Transition / Click-to-Move): never freeze indefinitely!
+				## Guide reactively under VFH+ obstacle avoidance while periodically retrying A*.
+				current_path_world = PackedVector2Array([goal])
+				_path_replan_timer_s = 1.8
+				if _path_blocked_log_cooldown_s <= 0.0:
+					_path_blocked_log_cooldown_s = 3.0
+					_log_audit("PATH_RECOVERY", "AUTONOMY", "AUTONOMY", "VFH+ reactive recovery toward (%.1f, %.1f)" % [goal.x, goal.y])
 			elif not outdoor_terrain_mode and not _has_clear_lidar_los(goal):
-				## Never fly blind in a straight line through walls when A* has no path!
 				current_path_world.clear()
 				_path_replan_timer_s = 1.5
 				if _path_blocked_log_cooldown_s <= 0.0:
@@ -1662,13 +1670,9 @@ func _heap_pop() -> int:
 	return top
 
 
-func _plan_path_to(goal_world: Vector2, floor_idx: int) -> bool:
+func _plan_path_to(goal_world: Vector2, floor_idx: int, allow_fallback: bool = false) -> bool:
 	var t0_us: int = Time.get_ticks_usec()
 	var fm: Dictionary = get_floor_map(floor_idx)
-	var states: PackedInt32Array = fm["grid_state"]
-	var obs_tops: PackedFloat32Array = fm["grid_obs_top_y"]
-	var clr_abv: PackedByteArray = fm["grid_clear_above"]
-	var max_fly_y: float = _get_max_flyover_y()
 	var raw_start: Vector2i = world_to_grid(_drone_pos_xz)
 	var raw_goal: Vector2i = world_to_grid(goal_world)
 	## Always clamp inside [1..GRID_SIZE-2] so border targets never trigger unsolvable 2400-node searches!
@@ -1679,6 +1683,94 @@ func _plan_path_to(goal_world: Vector2, floor_idx: int) -> bool:
 		last_astar_ms = float(Time.get_ticks_usec() - t0_us) * 0.001
 		return true
 
+	var is_critical: bool = allow_fallback or (current_mode in [FlightMode.CLICK_TO_MOVE, FlightMode.RETURN_TO_ORIGIN]) or (_floor_transition_target >= 0)
+	var allow_unknown_t1: bool = is_critical or (recon_policy != ReconPolicy.INDOOR_MULTI_FLOOR)
+	var hard_r: int = _get_hard_inflate_cells()
+
+	## Tier 1: Strict obstacle-inflated A* (with start/goal escape so hugging a wall never traps the planner)
+	var path: PackedVector2Array = _run_astar_search(fm, start, goal, hard_r, allow_unknown_t1, is_critical)
+	if not path.is_empty():
+		current_path_world = path
+		last_astar_ms = float(Time.get_ticks_usec() - t0_us) * 0.001
+		return true
+
+	if is_critical:
+		## Tier 2: Relaxed tight-clearance A* (hard_r = 0, heavily penalizes wall-adjacent cells to thread narrow stairs/doors)
+		path = _run_astar_search(fm, start, goal, 0, true, true)
+		if not path.is_empty():
+			current_path_world = path
+			if _path_blocked_log_cooldown_s <= 0.0:
+				_path_blocked_log_cooldown_s = 3.0
+				_log_audit("PATH_FALLBACK", "AUTONOMY", "AUTONOMY", "Tight-clearance A* route to (%.1f, %.1f)" % [goal_world.x, goal_world.y])
+			last_astar_ms = float(Time.get_ticks_usec() - t0_us) * 0.001
+			return true
+
+		## Tier 3: Proven-traversable Breadcrumb Trail Backtrack (walks the drone's own flight trail back toward goal)
+		var crumb_path: PackedVector2Array = _build_breadcrumb_fallback_path(fm, goal_world)
+		if not crumb_path.is_empty():
+			current_path_world = crumb_path
+			if _path_blocked_log_cooldown_s <= 0.0:
+				_path_blocked_log_cooldown_s = 3.0
+				_log_audit("PATH_FALLBACK", "AUTONOMY", "AUTONOMY", "Backtracking visited breadcrumb trail (%d pts)" % crumb_path.size())
+			last_astar_ms = float(Time.get_ticks_usec() - t0_us) * 0.001
+			return true
+
+	last_astar_ms = float(Time.get_ticks_usec() - t0_us) * 0.001
+	return false
+
+
+func _build_breadcrumb_fallback_path(fm: Dictionary, goal_world: Vector2) -> PackedVector2Array:
+	var trail: PackedVector2Array = fm.get("trail_points", PackedVector2Array())
+	if trail.size() < 4:
+		return PackedVector2Array()
+
+	var best_start_i: int = -1
+	var best_start_d: float = 1e9
+	var best_goal_i: int = -1
+	var best_goal_d: float = 1e9
+	for i in range(trail.size()):
+		var ds: float = trail[i].distance_to(_drone_pos_xz)
+		if ds < best_start_d:
+			best_start_d = ds
+			best_start_i = i
+		var dg: float = trail[i].distance_to(goal_world)
+		if dg < best_goal_d:
+			best_goal_d = dg
+			best_goal_i = i
+
+	if best_start_i < 0 or best_goal_i < 0 or best_start_d > 3.0 or best_goal_d > 4.5 or best_start_i == best_goal_i:
+		return PackedVector2Array()
+
+	var out := PackedVector2Array()
+	var step_dir: int = 1 if best_goal_i > best_start_i else -1
+	var idx: int = best_start_i
+	var last_added: Vector2 = _drone_pos_xz
+	while true:
+		var pt: Vector2 = trail[idx]
+		if pt.distance_to(last_added) >= 0.70 or idx == best_goal_i:
+			out.append(pt)
+			last_added = pt
+		if idx == best_goal_i:
+			break
+		idx += step_dir
+	if out.is_empty() or out[out.size() - 1].distance_to(goal_world) > 0.35:
+		out.append(goal_world)
+	return out
+
+
+func _run_astar_search(
+	fm: Dictionary,
+	start: Vector2i,
+	goal: Vector2i,
+	hard_r: int,
+	allow_unknown: bool,
+	allow_escape: bool
+) -> PackedVector2Array:
+	var states: PackedInt32Array = fm["grid_state"]
+	var obs_tops: PackedFloat32Array = fm["grid_obs_top_y"]
+	var clr_abv: PackedByteArray = fm["grid_clear_above"]
+	var max_fly_y: float = _get_max_flyover_y()
+
 	## O(1) stamp reset of zero-allocation flat scratch buffers + O(log N) binary min-heap
 	_astar_stamp += 1
 	var stamp: int = _astar_stamp
@@ -1686,6 +1778,8 @@ func _plan_path_to(goal_world: Vector2, floor_idx: int) -> bool:
 
 	var start_idx: int = start.y * GRID_SIZE + start.x
 	var goal_idx: int = goal.y * GRID_SIZE + goal.x
+	var start_x: int = start.x
+	var start_y: int = start.y
 	var goal_x: int = goal.x
 	var goal_y: int = goal.y
 
@@ -1699,11 +1793,9 @@ func _plan_path_to(goal_world: Vector2, floor_idx: int) -> bool:
 	var dy_arr: PackedInt32Array = PackedInt32Array([0, 0, 1, -1, 1, 1, -1, -1])
 	var step_costs: PackedFloat32Array = PackedFloat32Array([1.0, 1.0, 1.0, 1.0, 1.4142, 1.4142, 1.4142, 1.4142])
 
-	var hard_r: int = _get_hard_inflate_cells()
 	var soft_r: int = _get_soft_inflate_cells()
-	var allow_unknown: bool = (current_mode == FlightMode.CLICK_TO_MOVE) or (recon_policy != ReconPolicy.INDOOR_MULTI_FLOOR)
 	var expansions: int = 0
-	var max_expansions: int = 2400
+	var max_expansions: int = 2800
 	var found: bool = false
 	var reached_idx: int = goal_idx
 
@@ -1739,17 +1831,24 @@ func _plan_path_to(goal_world: Vector2, floor_idx: int) -> bool:
 					is_flyover = true
 				else:
 					continue
-			var near_goal: bool = (absi(nx - goal_x) <= 1 and absi(ny - goal_y) <= 1)
+			var near_goal: bool = (absi(nx - goal_x) <= 2 and absi(ny - goal_y) <= 2)
+			var near_start: bool = (absi(nx - start_x) <= 2 and absi(ny - start_y) <= 2)
 			if st == -1 and not allow_unknown and not near_goal:
 				continue
 
 			var penalty: float = 2.2 if is_flyover else 0.0
 			if not is_flyover and hard_r > 0 and n_idx != start_idx and n_idx != goal_idx and not _is_cell_safe(states, nx, ny, hard_r):
-				continue
+				## Allow escaping a wall-adjacent start/goal pocket during critical RTH/Stair nav with steep penalty
+				if allow_escape and (near_start or near_goal):
+					penalty += 6.5
+				else:
+					continue
+			elif not is_flyover and hard_r == 0 and not _is_cell_safe(states, nx, ny, 1):
+				penalty += 5.5
 			elif not is_flyover and soft_r > 0 and not _is_cell_safe(states, nx, ny, soft_r):
-				penalty = 3.2
+				penalty += 3.2
 			if st == -1:
-				penalty += 1.2
+				penalty += 1.4
 
 			var tent_g: float = cur_g + step_costs[di] + penalty
 			if _astar_visit_stamp[n_idx] != stamp or tent_g < _astar_g[n_idx]:
@@ -1760,8 +1859,7 @@ func _plan_path_to(goal_world: Vector2, floor_idx: int) -> bool:
 				_heap_push(n_idx, tent_g + h_est)
 
 	if not found:
-		last_astar_ms = float(Time.get_ticks_usec() - t0_us) * 0.001
-		return false
+		return PackedVector2Array()
 
 	var raw_path: Array[Vector2] = []
 	var trace_idx: int = reached_idx
@@ -1785,6 +1883,4 @@ func _plan_path_to(goal_world: Vector2, floor_idx: int) -> bool:
 			if d1.dot(d2) < 0.96 or prev_p.distance_to(curr_p) >= 1.5:
 				smoothed.append(curr_p)
 		smoothed.append(raw_path[raw_path.size() - 1])
-	current_path_world = smoothed
-	last_astar_ms = float(Time.get_ticks_usec() - t0_us) * 0.001
-	return true
+	return smoothed

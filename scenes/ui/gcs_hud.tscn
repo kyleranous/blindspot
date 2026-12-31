@@ -148,6 +148,11 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Menu"
 
+[node name="TopFeedbackBtn" type="Button" parent="HudRoot/TopRightCluster/TopRightHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Feedback"
+
 [node name="HelpToggleBtn" type="Button" parent="HudRoot/TopRightCluster/TopRightHBox"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -293,6 +298,11 @@ text = "GPS-Denied Mode (Basement)"
 unique_name_in_owner = true
 layout_mode = 2
 text = "External SITL Bridge (UDP)"
+
+[node name="ExportFieldProfileBtn" type="Button" parent="HudRoot/BayDrawer/BayVBox/BayScroll/BayScrollVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Export Field-Repair Profile (PX4 / ArduPilot)"
 
 [node name="ExportSvgBtn" type="Button" parent="HudRoot/BayDrawer/BayVBox/BayScroll/BayScrollVBox"]
 unique_name_in_owner = true

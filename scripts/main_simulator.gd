@@ -88,6 +88,7 @@ func _ready() -> void:
 	designer_modal = DESIGNER_MODAL_SCENE.instantiate() as WorkbenchDesignerModal
 	designer_modal.name = "WorkbenchDesignerModal"
 	add_child(designer_modal)
+	designer_modal.bind_drone(drone)
 	designer_modal.hardware_saved.connect(func(category: String, item_id: String) -> void:
 		if main_menu != null:
 			main_menu.reload_from_registry()
@@ -100,6 +101,10 @@ func _ready() -> void:
 				var pr: PropellerConfig = HardwareRegistry.get_prop(item_id)
 				if pr != null:
 					drone.apply_propeller_config(pr)
+			elif category == "frames":
+				var fr: AirframeConfig = HardwareRegistry.get_frame(item_id)
+				if fr != null:
+					drone.set_airframe(fr)
 	)
 	designer_modal.hardware_deleted.connect(func(_cat: String, _id: String) -> void:
 		if main_menu != null:
